@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Analytics',
+    'subtitle' => 'Official metrics reported by each connected platform.',
+    'impressions' => 'Impressions',
+    'reach' => 'Reach',
+    'reactions' => 'Reactions',
+    'comments' => 'Comments',
+    'shares' => 'Shares',
+    'clicks' => 'Clicks',
+    'totals' => 'Totals',
+    'per_account' => 'By account',
+    'per_post' => 'Published posts',
+    'sync' => 'Sync metrics',
+    'syncing' => 'Syncing…',
+    'synced' => 'Metrics refreshed for :count post(s).',
+    'last_updated' => 'Last updated',
+    'never_synced' => 'Not synced yet',
+    'unavailable' => 'Unavailable',
+    'no_data' => 'No published posts yet',
+    'no_data_hint' => 'Metrics appear once your posts are published and synced.',
+    'requires_api' => 'Live metrics require official API credentials for each platform.',
+    'post' => 'Post',
+    'account' => 'Account',
+    'platform' => 'Platform',
+    'published' => 'Published',
+];

@@ -1,0 +1,53 @@
+<?php
+
+return [
+    'accepted' => 'يجب قبول :attribute.',
+    'after' => 'يجب أن يكون :attribute تاريخًا بعد :date.',
+    'alpha' => 'يجب أن يحتوي :attribute على حروف فقط.',
+    'before' => 'يجب أن يكون :attribute تاريخًا قبل :date.',
+    'boolean' => 'يجب أن تكون قيمة :attribute إمّا صحيحة وإمّا خاطئة.',
+    'confirmed' => 'تأكيد :attribute غير مطابق.',
+    'current_password' => 'كلمة المرور غير صحيحة.',
+    'date' => 'يجب أن يكون :attribute تاريخًا صالحًا.',
+    'email' => 'يجب أن يكون :attribute بريدًا إلكترونيًا صالحًا.',
+    'exists' => ':attribute المحدد غير موجود.',
+    'file' => 'يجب أن يكون :attribute ملفًا.',
+    'image' => 'يجب أن يكون :attribute صورة.',
+    'in' => ':attribute المحدد غير صالح.',
+    'integer' => 'يجب أن يكون :attribute عددًا صحيحًا.',
+    'max' => [
+        'array' => 'يجب ألّا يحتوي :attribute على أكثر من :max عناصر.',
+        'file' => 'يجب ألّا يزيد حجم :attribute عن :max كيلوبايت.',
+        'numeric' => 'يجب ألّا تكون قيمة :attribute أكبر من :max.',
+        'string' => 'يجب ألّا يزيد :attribute عن :max حرفًا.',
+    ],
+    'mimes' => 'يجب أن يكون :attribute ملفًا من نوع: :values.',
+    'min' => [
+        'array' => 'يجب أن يحتوي :attribute على :min عناصر على الأقل.',
+        'file' => 'يجب أن يكون حجم :attribute :min كيلوبايت على الأقل.',
+        'numeric' => 'يجب أن تكون قيمة :attribute :min على الأقل.',
+        'string' => 'يجب أن يحتوي :attribute على :min حرفًا على الأقل.',
+    ],
+    'numeric' => 'يجب أن تكون قيمة :attribute رقمًا.',
+    'password' => [
+        'letters' => 'يجب أن تحتوي :attribute على حرف واحد على الأقل.',
+        'mixed' => 'يجب أن تحتوي :attribute على حرف كبير وحرف صغير على الأقل.',
+        'numbers' => 'يجب أن تحتوي :attribute على رقم واحد على الأقل.',
+        'symbols' => 'يجب أن تحتوي :attribute على رمز واحد على الأقل.',
+        'uncompromised' => 'ظهرت قيمة :attribute في تسريب بيانات. اختر قيمة مختلفة.',
+    ],
+    'required' => 'حقل :attribute مطلوب.',
+    'string' => 'يجب أن يكون :attribute نصًا.',
+    'unique' => 'قيمة :attribute مستخدمة من قبل.',
+    'uploaded' => 'فشل رفع :attribute.',
+
+    'attributes' => [
+        'name' => 'الاسم',
+        'email' => 'البريد الإلكتروني',
+        'password' => 'كلمة المرور',
+        'caption' => 'نص المنشور',
+        'scheduled_at' => 'وقت الجدولة',
+        'account_ids' => 'الحسابات',
+        'media' => 'الوسائط',
+    ],
+];

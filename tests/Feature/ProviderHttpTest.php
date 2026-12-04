@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\PublishStatus;
+use App\Models\Post;
+use App\Models\PostMedia;
+use App\Models\SocialAccount;
+use App\Models\User;
+use App\Services\Publishing\PublishingService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ProviderHttpTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function linkedInAccount(User $user): SocialAccount
+    {
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'linkedin_company',
+            'provider_account_id' => '778899',
+            'name' => 'Company Page',
+            'account_type' => 'organization',
+            'status' => 'connected',
+        ]);
+
+        $account->token()->create([
+            'access_token' => 'linkedin-token',
+            'token_type' => 'Bearer',
+            'expires_at' => now()->addDays(30),
+        ]);
+
+        return $account;
+    }
+
+    public function test_linkedin_publishes_an_image_post_through_the_upload_flow(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('posts/1/photo.jpg', 'binary-image');
+
+        Http::fake([
+            'api.linkedin.com/rest/images*' => Http::response([
+                'value' => [
+                    'uploadUrl' => 'https://upload.linkedin.test/abc',
+                    'image' => 'urn:li:image:C4E22AQ',
+                ],
+            ], 200),
+            'upload.linkedin.test/*' => Http::response('', 200),
+            'api.linkedin.com/rest/posts' => Http::response('', 201, ['x-restli-id' => 'urn:li:share:7123456']),
+        ]);
+
+        $user = User::factory()->create();
+        $account = $this->linkedInAccount($user);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Company update',
+            'status' => 'draft',
+            'timezone' => 'UTC',
+        ]);
+
+        PostMedia::create([
+            'post_id' => $post->id,
+            'disk' => 'public',
+            'path' => 'posts/1/photo.jpg',
+            'type' => 'image',
+            'mime_type' => 'image/jpeg',
+            'size' => 12,
+        ]);
+
+        app(PublishingService::class)->syncTargets($post, [$account->id]);
+        app(PublishingService::class)->publishNow($post);
+
+        $target = $post->fresh()->targets()->first();
+
+        $this->assertSame(PublishStatus::Published, $target->status);
+        $this->assertSame('urn:li:share:7123456', $target->external_post_id);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.linkedin.com/rest/posts'
+            && $request['author'] === 'urn:li:organization:778899'
+            && $request['content']['media']['id'] === 'urn:li:image:C4E22AQ');
+    }
+
+    public function test_facebook_uploads_multiple_images_then_attaches_them_to_a_feed_post(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('posts/1/a.jpg', 'a');
+        Storage::disk('public')->put('posts/1/b.jpg', 'b');
+
+        Http::fake([
+            'graph.facebook.com/*/photos' => Http::sequence()
+                ->push(['id' => 'photo-1'], 200)
+                ->push(['id' => 'photo-2'], 200),
+            'graph.facebook.com/*/feed' => Http::response(['id' => '1029384756_555'], 200),
+        ]);
+
+        $user = User::factory()->create();
+
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'facebook',
+            'provider_account_id' => '1029384756',
+            'name' => 'Page',
+            'account_type' => 'page',
+            'status' => 'connected',
+        ]);
+
+        $account->token()->create([
+            'access_token' => 'page-token',
+            'token_type' => 'Bearer',
+            'expires_at' => null,
+        ]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Two photos',
+            'status' => 'draft',
+            'timezone' => 'UTC',
+        ]);
+
+        foreach (['posts/1/a.jpg', 'posts/1/b.jpg'] as $path) {
+            PostMedia::create([
+                'post_id' => $post->id,
+                'disk' => 'public',
+                'path' => $path,
+                'type' => 'image',
+                'mime_type' => 'image/jpeg',
+                'size' => 1,
+            ]);
+        }
+
+        app(PublishingService::class)->syncTargets($post, [$account->id]);
+        app(PublishingService::class)->publishNow($post);
+
+        $target = $post->fresh()->targets()->first();
+
+        $this->assertSame(PublishStatus::Published, $target->status);
+        $this->assertSame('1029384756_555', $target->external_post_id);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/feed')
+            && $request['attached_media[0][media_fbid]'] === 'photo-1'
+            && $request['attached_media[1][media_fbid]'] === 'photo-2');
+    }
+}
