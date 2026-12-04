@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Livewire\Auth\Login;
+use App\Models\Post;
+use App\Models\PostAnalytics;
+use App\Models\SocialAccount;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +51,81 @@ class PagesSmokeTest extends TestCase
             ->get('/accounts')
             ->assertOk()
             ->assertSee(__('accounts.credentials_missing_short', ['platform' => 'Facebook']));
+    }
+
+    public function test_linkedin_company_card_is_hidden_until_it_is_enabled(): void
+    {
+        $user = User::factory()->create();
+
+        config(['services.linkedin.company_enabled' => false]);
+
+        $this->actingAs($user)
+            ->get('/accounts')
+            ->assertOk()
+            ->assertDontSee(__('accounts.providers.linkedin_company'));
+
+        config(['services.linkedin.company_enabled' => true]);
+
+        $this->actingAs($user)
+            ->get('/accounts')
+            ->assertOk()
+            ->assertSee(__('accounts.providers.linkedin_company'));
+    }
+
+    public function test_linkedin_company_connection_is_rejected_while_disabled(): void
+    {
+        config([
+            'services.linkedin.company_enabled' => false,
+            'services.linkedin.client_id' => 'id',
+            'services.linkedin.client_secret' => 'secret',
+        ]);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from('/accounts')
+            ->get('/auth/linkedin_company/redirect')
+            ->assertRedirect('/accounts')
+            ->assertSessionHas('error');
+    }
+
+    public function test_analytics_marks_metrics_unavailable_instead_of_showing_zero(): void
+    {
+        $user = User::factory()->create();
+
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'linkedin_personal',
+            'provider_account_id' => 'abc',
+            'name' => 'Profile',
+            'account_type' => 'profile',
+            'status' => 'connected',
+        ]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Analytics test',
+            'status' => 'published',
+            'timezone' => 'UTC',
+        ]);
+
+        $target = $post->targets()->create([
+            'social_account_id' => $account->id,
+            'status' => 'published',
+            'external_post_id' => 'urn:li:share:1',
+        ]);
+
+        PostAnalytics::create([
+            'post_target_id' => $target->id,
+            'source' => 'error',
+            'fetched_at' => now(),
+            'meta' => ['error' => 'Not enough permissions'],
+        ]);
+
+        $this->actingAs($user)
+            ->get('/analytics')
+            ->assertOk()
+            ->assertSee(__('analytics.unavailable'));
     }
 
     public function test_demo_user_can_sign_in_with_valid_credentials(): void

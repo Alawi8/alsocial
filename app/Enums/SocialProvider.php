@@ -7,6 +7,7 @@ enum SocialProvider: string
     case Facebook = 'facebook';
     case LinkedInPersonal = 'linkedin_personal';
     case LinkedInCompany = 'linkedin_company';
+    case YouTube = 'youtube';
 
     /**
      * Human readable label (translated).
@@ -17,13 +18,14 @@ enum SocialProvider: string
     }
 
     /**
-     * The OAuth driver used by Laravel Socialite.
+     * The OAuth driver: Socialite ("facebook") or a dedicated client.
      */
     public function driver(): string
     {
         return match ($this) {
             self::Facebook => 'facebook',
             self::LinkedInPersonal, self::LinkedInCompany => 'linkedin',
+            self::YouTube => 'youtube',
         };
     }
 
@@ -36,17 +38,28 @@ enum SocialProvider: string
             self::Facebook => 'page',
             self::LinkedInPersonal => 'profile',
             self::LinkedInCompany => 'organization',
+            self::YouTube => 'channel',
         };
     }
 
     public function supportsVideo(): bool
     {
-        return $this === self::Facebook;
+        return in_array($this, [self::Facebook, self::YouTube], true);
     }
 
     public function supportsImages(): bool
     {
-        return true;
+        return $this !== self::YouTube;
+    }
+
+    public function requiresVideo(): bool
+    {
+        return $this === self::YouTube;
+    }
+
+    public function supportsTextOnly(): bool
+    {
+        return $this !== self::YouTube;
     }
 
     /**
@@ -57,6 +70,7 @@ enum SocialProvider: string
         return match ($this) {
             self::Facebook => 63206,
             self::LinkedInPersonal, self::LinkedInCompany => 3000,
+            self::YouTube => 5000,
         };
     }
 
@@ -68,6 +82,7 @@ enum SocialProvider: string
         return match ($this) {
             self::Facebook => 'bg-blue-50 text-blue-700 ring-blue-600/20',
             self::LinkedInPersonal, self::LinkedInCompany => 'bg-sky-50 text-sky-700 ring-sky-600/20',
+            self::YouTube => 'bg-rose-50 text-rose-700 ring-rose-600/20',
         };
     }
 
@@ -76,6 +91,7 @@ enum SocialProvider: string
         return match ($this) {
             self::Facebook => 'Facebook',
             self::LinkedInPersonal, self::LinkedInCompany => 'LinkedIn',
+            self::YouTube => 'YouTube',
         };
     }
 

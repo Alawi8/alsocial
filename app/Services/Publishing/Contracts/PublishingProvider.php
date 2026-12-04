@@ -39,4 +39,11 @@ interface PublishingProvider
      * @return array{impressions: int, reach: int, reactions: int, comments: int, shares: int, clicks?: int, source: string}
      */
     public function fetchMetrics(PostTarget $target): array;
+
+    /**
+     * Delete the published post from the platform itself.
+     *
+     * @return array{ok: bool, http: int|null, error: string|null, response: array<string, mixed>}
+     */
+    public function deletePost(PostTarget $target): array;
 }

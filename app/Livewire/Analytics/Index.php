@@ -39,6 +39,11 @@ class Index extends Component
                     'clicks' => $metrics['clicks'] ?? null,
                     'source' => $metrics['source'] ?? 'api',
                     'fetched_at' => now(),
+                    'meta' => array_filter([
+                        'error' => $metrics['error'] ?? null,
+                        'warning' => $metrics['warning'] ?? null,
+                        'unavailable' => $metrics['unavailable'] ?? null,
+                    ]) ?: null,
                 ],
             );
 

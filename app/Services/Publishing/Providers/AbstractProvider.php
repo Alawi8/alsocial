@@ -94,6 +94,7 @@ abstract class AbstractProvider implements PublishingProvider
             'comments' => 0,
             'shares' => 0,
             'source' => 'unavailable',
+            'error' => null,
         ];
     }
 

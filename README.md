@@ -289,6 +289,52 @@ php artisan social:link facebook <page-id> "My Page" --token=<page-token> --type
 
 3. Open `/composer`, select the account and publish — the post is created through the real Graph API and the response is stored in `publishing_logs`.
 
+### YouTube support
+
+YouTube is a first-class provider (`youtube`): video upload through the resumable protocol, deletion, and listing of the channel's existing videos (Shorts are detected from their duration).
+
+Setup:
+
+1. Create a **Google Cloud project** and enable **YouTube Data API v3**.
+2. Configure the OAuth consent screen (External) and add your Google account as a **test user**.
+3. Create an **OAuth client ID → Web application** with the redirect URI:
+   ```
+   https://alsocial.test/auth/youtube/callback
+   ```
+4. Put the credentials in `.env`:
+   ```env
+   YOUTUBE_CLIENT_ID=...
+   YOUTUBE_CLIENT_SECRET=...
+   YOUTUBE_REDIRECT_URI="${APP_URL}/auth/youtube/callback"
+   ```
+5. Connect the channel from `/accounts`, then publish a post with one video attached.
+
+Notes:
+
+- Scopes: `youtube.upload` and `youtube.readonly`.
+- Default quota is 10,000 units/day and each upload costs ~1,600 units (≈6 uploads/day).
+- While the OAuth app is in *testing*, refresh tokens expire after 7 days; the app requests `access_type=offline` so they are stored.
+- YouTube has no text-only posts and no image posts — the composer rejects them with a validation message.
+
+### Importing existing posts
+
+`php artisan posts:import` (or the **Import previous posts** button on `/posts`) pulls what already exists on the platforms:
+
+| Platform | What is imported |
+| --- | --- |
+| Facebook Page | Last 25 page posts (`id`, `message`, `created_time`, `permalink_url`) |
+| LinkedIn company | Last 25 organization posts (requires `r_organization_social`) |
+| YouTube | Uploaded videos, flagged as **Short** when ≤ 3 minutes |
+| LinkedIn personal | Not exposed by LinkedIn's API — reported as a clear error |
+
+Imported items are stored as published posts with their external id, so deleting them from AlSocial also deletes them from the platform.
+
+### Deleting posts
+
+- **Delete** removes the post from the platform(s) first and then from AlSocial. If a platform refuses, nothing is deleted locally and the API error is shown.
+- **Delete from platforms** removes only the remote copies and keeps the local history.
+- **Bulk delete** works on the checkboxes in `/posts` and follows the same platform-first order.
+
 The same command works for LinkedIn (`linkedin_personal`, `linkedin_company`) with an access token from the LinkedIn token endpoint.
 
 ### Switching to MySQL

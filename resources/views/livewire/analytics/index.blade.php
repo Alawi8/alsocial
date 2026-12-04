@@ -87,19 +87,30 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($rows as $target)
+                                @php
+                                    $a = $target->analytics;
+                                    $unavailable = $a !== null && $a->source === 'error';
+                                    $errorText = $a?->meta['error'] ?? null;
+                                    $notProvided = $a?->meta['unavailable'] ?? [];
+                                    $impressionsMissing = $unavailable || in_array('impressions', $notProvided, true);
+                                    $reactionsMissing = $unavailable || in_array('reactions', $notProvided, true);
+                                @endphp
                                 <tr>
                                     <td class="max-w-[16rem] px-5 py-3">
                                         <p class="line-clamp-1 font-medium text-slate-900">{{ \Illuminate\Support\Str::limit($target->post?->caption, 60) ?: '-' }}</p>
                                         <p class="text-[11px] text-slate-500">{{ $target->socialAccount?->name }}</p>
+                                        @if ($unavailable && $errorText)
+                                            <p class="mt-0.5 line-clamp-1 text-[10px] text-rose-600" title="{{ $errorText }}">{{ $errorText }}</p>
+                                        @endif
                                     </td>
-                                    <td class="px-5 py-3 text-slate-700">
-                                        {{ $target->analytics ? number_format($target->analytics->impressions) : '-' }}
+                                    <td class="px-5 py-3 {{ $impressionsMissing ? 'text-amber-600' : 'text-slate-700' }}" title="{{ $errorText ?? __('analytics.unavailable') }}">
+                                        {{ $a === null ? '-' : ($impressionsMissing ? __('analytics.unavailable') : number_format($a->impressions)) }}
                                     </td>
-                                    <td class="px-5 py-3 text-slate-700">
-                                        {{ $target->analytics ? number_format($target->analytics->reactions) : '-' }}
+                                    <td class="px-5 py-3 {{ $reactionsMissing ? 'text-amber-600' : 'text-slate-700' }}" title="{{ $errorText }}">
+                                        {{ $a === null ? '-' : ($reactionsMissing ? __('analytics.unavailable') : number_format($a->reactions)) }}
                                     </td>
                                     <td class="px-5 py-3 text-[11px] text-slate-500">
-                                        {{ $target->analytics?->fetched_at?->diffForHumans() ?? __('analytics.never_synced') }}
+                                        {{ $a?->fetched_at?->diffForHumans() ?? __('analytics.never_synced') }}
                                     </td>
                                 </tr>
                             @endforeach

@@ -55,11 +55,17 @@ class Index extends Component
             ->orderBy('name')
             ->get();
 
+        $providers = array_values(array_filter(
+            SocialProvider::connectable(),
+            fn (SocialProvider $provider) => $provider !== SocialProvider::LinkedInCompany
+                || (bool) config('services.linkedin.company_enabled'),
+        ));
+
         $available = array_map(fn (SocialProvider $provider) => [
             'provider' => $provider,
             'connected' => $accounts->where('provider', $provider)->where('status', 'connected')->count(),
             'configured' => $this->hasCredentials($provider),
-        ], SocialProvider::connectable());
+        ], $providers);
 
         return view('livewire.accounts.index', [
             'accounts' => $accounts,

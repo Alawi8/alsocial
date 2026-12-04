@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -28,8 +29,8 @@ class OAuthFlowTest extends TestCase
         $location = urldecode((string) $response->headers->get('Location'));
 
         $this->assertStringContainsString('facebook.com', $location);
-        $this->assertStringContainsString('pages_manage_posts', $location);
-        $this->assertStringContainsString('read_insights', $location);
+        $this->assertStringContainsString('pages_show_list', $location);
+        $this->assertStringContainsString('pages_read_engagement', $location);
         $this->assertStringNotContainsString('scope=email', $location);
     }
 
@@ -106,7 +107,7 @@ class OAuthFlowTest extends TestCase
             'name' => 'Sara Alotaibi',
         ]);
 
-        $account = \App\Models\SocialAccount::where('provider_account_id', 'AbC123')->firstOrFail();
+        $account = SocialAccount::where('provider_account_id', 'AbC123')->firstOrFail();
 
         $this->assertSame('linkedin-access-token', $account->token->access_token);
     }

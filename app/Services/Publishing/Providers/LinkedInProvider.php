@@ -279,7 +279,8 @@ class LinkedInProvider extends AbstractProvider
                 'X-Restli-Protocol-Version' => '2.0.0',
                 'LinkedIn-Version' => $this->apiVersion(),
             ])->timeout(20)->get(
-                'https://api.linkedin.com/rest/socialActions/'.$target->external_post_id,
+                // Rest.li path variables must be URL encoded (urn:li:share:...).
+                'https://api.linkedin.com/rest/socialActions/'.rawurlencode((string) $target->external_post_id),
             );
 
             $body = $response->json() ?? [];
@@ -288,11 +289,51 @@ class LinkedInProvider extends AbstractProvider
                 $metrics['reactions'] = (int) ($body['likesSummary']['totalLikes'] ?? 0);
                 $metrics['comments'] = (int) ($body['commentsSummary']['totalFirstLevelComments'] ?? 0);
                 $metrics['source'] = 'api';
+            } else {
+                $metrics['source'] = 'error';
+                $metrics['error'] = $this->errorFromResponse($body, $response->status());
             }
 
             return $metrics;
-        } catch (ConnectionException) {
-            return $this->emptyMetrics();
+        } catch (ConnectionException $e) {
+            return array_merge($this->emptyMetrics(), [
+                'source' => 'error',
+                'error' => __('posts.errors.connection', ['message' => $e->getMessage()]),
+            ]);
         }
+    }
+
+    /**
+     * @return array{ok: bool, http: int|null, error: string|null, response: array<string, mixed>}
+     */
+    public function deletePost(PostTarget $target): array
+    {
+        if (blank($target->external_post_id)) {
+            return ['ok' => false, 'http' => null, 'error' => __('posts.errors.missing_post_id'), 'response' => []];
+        }
+
+        $account = $target->socialAccount;
+
+        if ($issue = $this->tokenIssue($account)) {
+            return ['ok' => false, 'http' => null, 'error' => $this->tokenError($issue, $account), 'response' => []];
+        }
+
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer '.$account->token->access_token,
+            'X-Restli-Protocol-Version' => '2.0.0',
+            'LinkedIn-Version' => $this->apiVersion(),
+        ])->timeout(30)->delete(
+            'https://api.linkedin.com/rest/posts/'.rawurlencode((string) $target->external_post_id),
+        );
+
+        $body = $response->json() ?? [];
+        $ok = $response->successful();
+
+        return [
+            'ok' => $ok,
+            'http' => $response->status(),
+            'error' => $ok ? null : $this->errorFromResponse($body, $response->status()),
+            'response' => $body,
+        ];
     }
 }

@@ -64,6 +64,12 @@ return [
         'client_id' => env('LINKEDIN_CLIENT_ID'),
         'client_secret' => env('LINKEDIN_CLIENT_SECRET'),
         'redirect' => env('LINKEDIN_REDIRECT_URI'),
+        'redirect_company' => env('LINKEDIN_COMPANY_REDIRECT_URI'),
+        /*
+         * Company pages require the Community Management API product, which is
+         * gated behind LinkedIn approval. Keep them hidden until it is granted.
+         */
+        'company_enabled' => env('LINKEDIN_COMPANY_ENABLED', false),
         'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
             'LINKEDIN_SCOPES',
             'openid,profile,w_member_social',
@@ -72,7 +78,17 @@ return [
          * LinkedIn requires a version header in the YYYYMM form that is still
          * supported by the API (versions are retired after roughly one year).
          */
-        'api_version' => env('LINKEDIN_API_VERSION', '202411'),
+        'api_version' => env('LINKEDIN_API_VERSION', '202611'),
+    ],
+
+    'youtube' => [
+        'client_id' => env('YOUTUBE_CLIENT_ID'),
+        'client_secret' => env('YOUTUBE_CLIENT_SECRET'),
+        'redirect' => env('YOUTUBE_REDIRECT_URI'),
+        'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'YOUTUBE_SCOPES',
+            'https://www.googleapis.com/auth/youtube.upload,https://www.googleapis.com/auth/youtube.readonly',
+        ))))),
     ],
 
 ];

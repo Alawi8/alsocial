@@ -7,6 +7,7 @@ use App\Enums\PublishStatus;
 use App\Jobs\PublishPostTarget;
 use App\Models\Post;
 use App\Models\PostTarget;
+use App\Models\PublishingLog;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -176,6 +177,73 @@ class PublishingService
         }
 
         return $count;
+    }
+
+    /**
+     * Delete the published post from the platform itself.
+     *
+     * @return array{ok: bool, http: int|null, error: string|null, response: array<string, mixed>}
+     */
+    public function deleteFromPlatform(PostTarget $target): array
+    {
+        if (blank($target->external_post_id)) {
+            return ['ok' => false, 'http' => null, 'error' => __('posts.errors.missing_post_id'), 'response' => []];
+        }
+
+        $provider = $this->providers->forAccount($target->socialAccount);
+        $result = $provider->deletePost($target);
+
+        PublishingLog::create([
+            'post_target_id' => $target->id,
+            'attempt' => 1,
+            'status' => $result['ok'] ? PublishStatus::Published : PublishStatus::Failed,
+            'http_status' => $result['http'],
+            'request_payload' => ['action' => 'delete', 'external_id' => $target->external_post_id],
+            'response_payload' => $result['response'],
+            'error_message' => $result['error'],
+        ]);
+
+        if ($result['ok']) {
+            $meta = $target->meta ?? [];
+            $meta['deleted_remotely_at'] = now()->toIso8601String();
+
+            $target->update(['meta' => $meta]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Delete every published target of a post from its platform.
+     *
+     * @return array{deleted: int, failed: array<int, string>}
+     */
+    public function deletePostFromPlatforms(Post $post): array
+    {
+        $deleted = 0;
+        $failed = [];
+
+        $post->loadMissing('targets.socialAccount.token');
+
+        foreach ($post->targets as $target) {
+            if (blank($target->external_post_id)) {
+                continue;
+            }
+
+            if (($target->meta['deleted_remotely_at'] ?? null) !== null) {
+                continue;
+            }
+
+            $result = $this->deleteFromPlatform($target);
+
+            if ($result['ok']) {
+                $deleted++;
+            } else {
+                $failed[] = ($target->socialAccount?->name ?? '—').': '.$result['error'];
+            }
+        }
+
+        return ['deleted' => $deleted, 'failed' => $failed];
     }
 
     /**

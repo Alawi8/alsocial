@@ -145,4 +145,78 @@ class ProviderHttpTest extends TestCase
             && $request['attached_media[0][media_fbid]'] === 'photo-1'
             && $request['attached_media[1][media_fbid]'] === 'photo-2');
     }
+
+    public function test_delete_removes_a_published_facebook_post_from_the_platform(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['success' => true], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'facebook',
+            'provider_account_id' => '111',
+            'name' => 'Page',
+            'account_type' => 'page',
+            'status' => 'connected',
+        ]);
+
+        $account->token()->create([
+            'access_token' => 'token',
+            'token_type' => 'Bearer',
+            'expires_at' => null,
+        ]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'To delete',
+            'status' => 'published',
+            'timezone' => 'UTC',
+        ]);
+
+        $target = $post->targets()->create([
+            'social_account_id' => $account->id,
+            'status' => PublishStatus::Published,
+            'external_post_id' => '111_222',
+        ]);
+
+        $result = app(PublishingService::class)->deleteFromPlatform($target);
+
+        $this->assertTrue($result['ok']);
+        $this->assertNotNull($target->fresh()->meta['deleted_remotely_at'] ?? null);
+        $this->assertDatabaseHas('publishing_logs', ['post_target_id' => $target->id, 'http_status' => 200]);
+
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && str_contains($request->url(), '111_222'));
+    }
+
+    public function test_delete_reports_failure_without_touching_the_local_record(): void
+    {
+        Http::fake([
+            'api.linkedin.com/*' => Http::response(['message' => 'Not enough permissions'], 403),
+        ]);
+
+        $user = User::factory()->create();
+        $account = $this->linkedInAccount($user);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'LinkedIn delete',
+            'status' => 'published',
+            'timezone' => 'UTC',
+        ]);
+
+        $target = $post->targets()->create([
+            'social_account_id' => $account->id,
+            'status' => PublishStatus::Published,
+            'external_post_id' => 'urn:li:share:1',
+        ]);
+
+        $result = app(PublishingService::class)->deleteFromPlatform($target);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame(403, $result['http']);
+        $this->assertNull($target->fresh()->meta['deleted_remotely_at'] ?? null);
+    }
 }

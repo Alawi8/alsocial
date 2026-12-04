@@ -7,6 +7,7 @@ use App\Models\SocialAccount;
 use App\Services\Publishing\Contracts\PublishingProvider;
 use App\Services\Publishing\Providers\FacebookProvider;
 use App\Services\Publishing\Providers\LinkedInProvider;
+use App\Services\Publishing\Providers\YouTubeProvider;
 use InvalidArgumentException;
 
 /**
@@ -24,6 +25,7 @@ class ProviderManager
     {
         $this->register(new FacebookProvider);
         $this->register(new LinkedInProvider);
+        $this->register(app(YouTubeProvider::class));
     }
 
     public function register(PublishingProvider $provider): void

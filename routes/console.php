@@ -13,3 +13,9 @@ Artisan::command('inspire', function () {
  * scheduled time has arrived and queues an independent job per account.
  */
 Schedule::command('posts:publish-due')->everyMinute()->withoutOverlapping();
+
+/*
+ * Analytics scheduler: the metrics always come from the platform APIs, so they
+ * are refreshed periodically instead of being computed locally.
+ */
+Schedule::command('posts:sync-metrics')->everyThirtyMinutes()->withoutOverlapping();

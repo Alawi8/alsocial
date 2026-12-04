@@ -268,13 +268,25 @@ class FacebookProvider extends AbstractProvider
         $metrics = $this->emptyMetrics();
 
         try {
-            $insights = Http::timeout(20)->get(
+            // post_impressions / post_impressions_unique are no longer valid
+            // insights metrics for page posts, so only supported metrics are
+            // requested and the unsupported ones are flagged as unavailable.
+            $insightsResponse = Http::timeout(20)->get(
                 'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id.'/insights',
                 [
-                    'metric' => 'post_impressions,post_impressions_unique,post_reactions_by_type_total',
+                    'metric' => 'post_reactions_by_type_total,post_engagements,post_clicks',
                     'access_token' => $token,
                 ],
-            )->json() ?? [];
+            );
+
+            $insights = $insightsResponse->json() ?? [];
+
+            if (! $insightsResponse->successful()) {
+                $metrics['source'] = 'error';
+                $metrics['error'] = $this->errorFromResponse($insights, $insightsResponse->status());
+
+                return $metrics;
+            }
 
             foreach ($insights['data'] ?? [] as $row) {
                 $value = $row['values'][0]['value'] ?? 0;
@@ -284,28 +296,78 @@ class FacebookProvider extends AbstractProvider
                 }
 
                 match ($row['name'] ?? '') {
-                    'post_impressions' => $metrics['impressions'] = (int) $value,
-                    'post_impressions_unique' => $metrics['reach'] = (int) $value,
                     'post_reactions_by_type_total' => $metrics['reactions'] = (int) $value,
+                    'post_clicks' => $metrics['clicks'] = (int) $value,
                     default => null,
                 };
             }
 
-            $summary = Http::timeout(20)->get(
+            $metrics['unavailable'] = ['impressions', 'reach'];
+
+            $summaryResponse = Http::timeout(20)->get(
                 'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id,
                 [
                     'fields' => 'comments.summary(total_count),shares',
                     'access_token' => $token,
                 ],
-            )->json() ?? [];
+            );
+
+            $summary = $summaryResponse->json() ?? [];
+
+            if (! $summaryResponse->successful()) {
+                // Comments/shares need pages_read_user_content; keep the
+                // insights data we already have and flag the missing fields.
+                $metrics['unavailable'] = array_merge(
+                    $metrics['unavailable'] ?? [],
+                    ['comments', 'shares'],
+                );
+                $metrics['warning'] = $this->errorFromResponse($summary, $summaryResponse->status());
+                $metrics['source'] = 'api';
+
+                return $metrics;
+            }
 
             $metrics['comments'] = (int) ($summary['comments']['summary']['total_count'] ?? 0);
             $metrics['shares'] = (int) ($summary['shares']['count'] ?? 0);
             $metrics['source'] = 'api';
 
             return $metrics;
-        } catch (ConnectionException) {
-            return $this->emptyMetrics();
+        } catch (ConnectionException $e) {
+            return array_merge($this->emptyMetrics(), [
+                'source' => 'error',
+                'error' => __('posts.errors.connection', ['message' => $e->getMessage()]),
+            ]);
         }
+    }
+
+    /**
+     * @return array{ok: bool, http: int|null, error: string|null, response: array<string, mixed>}
+     */
+    public function deletePost(PostTarget $target): array
+    {
+        if (blank($target->external_post_id)) {
+            return ['ok' => false, 'http' => null, 'error' => __('posts.errors.missing_post_id'), 'response' => []];
+        }
+
+        $account = $target->socialAccount;
+
+        if ($issue = $this->tokenIssue($account)) {
+            return ['ok' => false, 'http' => null, 'error' => $this->tokenError($issue, $account), 'response' => []];
+        }
+
+        $response = Http::timeout(30)->delete(
+            'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id,
+            ['access_token' => (string) $account->token->access_token],
+        );
+
+        $body = $response->json() ?? [];
+        $ok = $response->successful() && (($body['success'] ?? true) !== false);
+
+        return [
+            'ok' => $ok,
+            'http' => $response->status(),
+            'error' => $ok ? null : $this->errorFromResponse($body, $response->status()),
+            'response' => $body,
+        ];
     }
 }
