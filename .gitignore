@@ -24,6 +24,8 @@ Homestead.yaml
 Thumbs.db
 
 /database/*.sqlite
+/database.sqlite
+/storage/tmp
 
 # Local development certificates (mkcert)
 /*.pem

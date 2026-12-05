@@ -10,6 +10,7 @@ use App\Services\Publishing\Providers\InstagramProvider;
 use App\Services\Publishing\Providers\LinkedInProvider;
 use App\Services\Publishing\Providers\PinterestProvider;
 use App\Services\Publishing\Providers\ThreadsProvider;
+use App\Services\Publishing\Providers\TikTokProvider;
 use App\Services\Publishing\Providers\YouTubeProvider;
 use InvalidArgumentException;
 
@@ -32,6 +33,7 @@ class ProviderManager
         $this->register(new LinkedInProvider);
         $this->register(app(YouTubeProvider::class));
         $this->register(new PinterestProvider);
+        $this->register(new TikTokProvider);
     }
 
     public function register(PublishingProvider $provider): void

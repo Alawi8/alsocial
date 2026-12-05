@@ -38,7 +38,9 @@ class PinterestProvider extends AbstractProvider
             $errors[] = __('posts.validation.pinterest_single_image');
         }
 
-        if (blank(data_get($account->meta, 'board_id'))) {
+        $boardId = data_get($post->meta, 'platform_options.pinterest.board_id') ?: data_get($account->meta, 'board_id');
+
+        if (blank($boardId)) {
             $errors[] = __('posts.validation.pinterest_board_missing', ['account' => $account->name]);
         }
 
@@ -58,7 +60,7 @@ class PinterestProvider extends AbstractProvider
         }
 
         $image = $post->media->firstWhere('type', 'image');
-        $boardId = (string) data_get($account->meta, 'board_id');
+        $boardId = (string) (data_get($post->meta, 'platform_options.pinterest.board_id') ?: data_get($account->meta, 'board_id'));
 
         if ($image === null || $boardId === '') {
             return PublishResult::failure(

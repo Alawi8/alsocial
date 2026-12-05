@@ -37,6 +37,7 @@ return [
         'instagram' => 'إنستغرام (حساب أعمال)',
         'threads' => 'ثريدز',
         'pinterest' => 'بنترست',
+        'tiktok' => 'تيك توك',
     ],
     'types' => [
         'page' => 'صفحة',

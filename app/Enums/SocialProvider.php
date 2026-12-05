@@ -11,18 +11,13 @@ enum SocialProvider: string
     case LinkedInCompany = 'linkedin_company';
     case YouTube = 'youtube';
     case Pinterest = 'pinterest';
+    case TikTok = 'tiktok';
 
-    /**
-     * Human readable label (translated).
-     */
     public function label(): string
     {
         return __('accounts.providers.'.$this->value);
     }
 
-    /**
-     * The OAuth driver: Socialite ("facebook") or a dedicated client.
-     */
     public function driver(): string
     {
         return match ($this) {
@@ -32,12 +27,10 @@ enum SocialProvider: string
             self::LinkedInPersonal, self::LinkedInCompany => 'linkedin',
             self::YouTube => 'youtube',
             self::Pinterest => 'pinterest',
+            self::TikTok => 'tiktok',
         };
     }
 
-    /**
-     * The kind of account behind the connection.
-     */
     public function accountType(): string
     {
         return match ($this) {
@@ -48,37 +41,35 @@ enum SocialProvider: string
             self::LinkedInCompany => 'organization',
             self::YouTube => 'channel',
             self::Pinterest => 'boards',
+            self::TikTok => 'profile',
         };
     }
 
     public function supportsVideo(): bool
     {
-        return in_array($this, [self::Facebook, self::Instagram, self::YouTube], true);
+        return in_array($this, [self::Facebook, self::Instagram, self::YouTube, self::TikTok, self::LinkedInPersonal, self::LinkedInCompany], true);
     }
 
     public function supportsImages(): bool
     {
-        return $this !== self::YouTube;
+        return $this !== self::YouTube && $this !== self::TikTok;
     }
 
     public function requiresVideo(): bool
     {
-        return $this === self::YouTube;
+        return in_array($this, [self::YouTube, self::TikTok], true);
     }
 
     public function requiresMedia(): bool
     {
-        return in_array($this, [self::Instagram, self::Pinterest], true);
+        return in_array($this, [self::Instagram, self::Pinterest, self::TikTok], true);
     }
 
     public function supportsTextOnly(): bool
     {
-        return ! in_array($this, [self::YouTube, self::Instagram, self::Pinterest], true);
+        return ! in_array($this, [self::YouTube, self::Instagram, self::Pinterest, self::TikTok], true);
     }
 
-    /**
-     * Maximum caption length allowed by the platform API.
-     */
     public function maxCaptionLength(): int
     {
         return match ($this) {
@@ -88,12 +79,10 @@ enum SocialProvider: string
             self::LinkedInPersonal, self::LinkedInCompany => 3000,
             self::YouTube => 5000,
             self::Pinterest => 500,
+            self::TikTok => 2200,
         };
     }
 
-    /**
-     * Tailwind classes used for the provider chip.
-     */
     public function badgeClasses(): string
     {
         return match ($this) {
@@ -103,6 +92,7 @@ enum SocialProvider: string
             self::LinkedInPersonal, self::LinkedInCompany => 'bg-sky-50 text-sky-700 ring-sky-600/20',
             self::YouTube => 'bg-rose-50 text-rose-700 ring-rose-600/20',
             self::Pinterest => 'bg-red-50 text-red-700 ring-red-600/20',
+            self::TikTok => 'bg-slate-900 text-white ring-slate-700/40',
         };
     }
 
@@ -115,6 +105,7 @@ enum SocialProvider: string
             self::LinkedInPersonal, self::LinkedInCompany => 'LinkedIn',
             self::YouTube => 'YouTube',
             self::Pinterest => 'Pinterest',
+            self::TikTok => 'TikTok',
         };
     }
 
@@ -127,8 +118,6 @@ enum SocialProvider: string
     }
 
     /**
-     * Providers that can be connected through the UI today.
-     *
      * @return array<int, self>
      */
     public static function connectable(): array

@@ -35,14 +35,19 @@ class SocialUrls extends Command
         $this->line('  scopes: '.implode(', ', (array) config('services.youtube.scopes')));
         $this->newLine();
 
-        $this->info('Instagram (uses the Facebook app)');
+        $this->info('Instagram (Instagram Login)');
         $this->line('  '.$this->callbackUrl('instagram'));
-        $this->line('  scopes: pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish');
+        $this->line('  scopes: '.implode(', ', (array) config('services.instagram.scopes')));
         $this->newLine();
 
         $this->info('Threads (Meta)');
         $this->line('  '.$this->callbackUrl('threads'));
         $this->line('  scopes: '.implode(', ', (array) config('services.threads.scopes')));
+        $this->newLine();
+
+        $this->info('TikTok');
+        $this->line('  '.$this->callbackUrl('tiktok'));
+        $this->line('  scopes: '.implode(', ', (array) config('services.tiktok.scopes')));
         $this->newLine();
 
         $this->info('Pinterest');
@@ -64,6 +69,8 @@ class SocialUrls extends Command
             'youtube' => config('services.youtube.redirect'),
             'threads' => config('services.threads.redirect'),
             'pinterest' => config('services.pinterest.redirect'),
+            'tiktok' => config('services.tiktok.redirect'),
+            'instagram' => config('services.instagram.redirect'),
             default => null,
         };
 

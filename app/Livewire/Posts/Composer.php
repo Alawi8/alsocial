@@ -37,8 +37,21 @@ class Composer extends Component
     /** @var array<int, TemporaryUploadedFile> */
     public array $uploads = [];
 
+    /**
+     * Platform specific fields (Pinterest board, YouTube title/privacy, TikTok privacy...).
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $platformOptions = [];
+
     public function mount(?Post $post = null): void
     {
+        $this->platformOptions = array_merge([
+            'pinterest' => ['board_id' => ''],
+            'youtube' => ['title' => '', 'privacy' => 'public'],
+            'tiktok' => ['privacy' => 'PUBLIC_TO_EVERYONE', 'allow_comments' => true, 'allow_duet' => true, 'allow_stitch' => true],
+        ], $this->platformOptions);
+
         if ($post !== null && $post->exists) {
             abort_unless($post->user_id === auth()->id(), 403);
 
@@ -50,6 +63,7 @@ class Composer extends Component
 
             $this->post = $post;
             $this->caption = (string) $post->caption;
+            $this->platformOptions = (array) ($post->meta['platform_options'] ?? []);
             $this->accountIds = $post->targets()->pluck('social_account_id')->map(fn ($id) => (int) $id)->all();
 
             if ($post->scheduled_at !== null) {
@@ -73,6 +87,10 @@ class Composer extends Component
             'uploads' => ['array', 'max:10'],
             'uploads.*' => ['file', 'max:262144', 'mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,m4v'],
             'scheduledAt' => [$this->publishMode === 'schedule' ? 'required' : 'nullable', 'date'],
+            'platformOptions.pinterest.board_id' => ['nullable', 'string'],
+            'platformOptions.youtube.title' => ['nullable', 'string', 'max:95'],
+            'platformOptions.youtube.privacy' => ['nullable', 'in:public,unlisted,private'],
+            'platformOptions.tiktok.privacy' => ['nullable', 'in:PUBLIC_TO_EVERYONE,MUTUAL_FOLLOW_FRIENDS,SELF_ONLY'],
         ];
     }
 
@@ -210,6 +228,36 @@ class Composer extends Component
         return $this->accounts->whereIn('id', $this->accountIds)->values();
     }
 
+    /**
+     * Providers selected by the user (one entry per platform).
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function selectedProviders(): array
+    {
+        return $this->selectedAccounts
+            ->map(fn (SocialAccount $account) => $account->provider->value)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Boards available for the selected Pinterest account.
+     *
+     * @return array<int, array{id: string, name: string}>
+     */
+    #[Computed]
+    public function pinterestBoards(): array
+    {
+        $account = $this->selectedAccounts->first(
+            fn (SocialAccount $candidate) => $candidate->provider->value === 'pinterest',
+        );
+
+        return $account === null ? [] : (array) data_get($account->meta, 'boards', []);
+    }
+
     #[Computed]
     public function captionLimit(): int
     {
@@ -235,6 +283,7 @@ class Composer extends Component
         $post->fill([
             'caption' => $this->caption,
             'timezone' => config('app.timezone'),
+            'meta' => array_merge($post->meta ?? [], ['platform_options' => $this->platformOptions]),
         ]);
 
         $post->user_id = auth()->id();

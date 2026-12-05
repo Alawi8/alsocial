@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Publishing\ProviderManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class NewProvidersTest extends TestCase
@@ -60,9 +61,9 @@ class NewProvidersTest extends TestCase
     public function test_instagram_publishes_an_image_post(): void
     {
         Http::fake([
-            'graph.facebook.com/*/media_publish*' => Http::response(['id' => 'ig-media-1'], 200),
-            'graph.facebook.com/*/media' => Http::response(['id' => 'container-1'], 200),
-            'graph.facebook.com/*' => Http::response(['permalink' => 'https://instagram.com/p/abc'], 200),
+            'graph.instagram.com/*/media_publish*' => Http::response(['id' => 'ig-media-1'], 200),
+            'graph.instagram.com/*/media' => Http::response(['id' => 'container-1'], 200),
+            'graph.instagram.com/*' => Http::response(['permalink' => 'https://instagram.com/p/abc'], 200),
         ]);
 
         $user = User::factory()->create();
@@ -127,6 +128,65 @@ class NewProvidersTest extends TestCase
         $post = Post::create([
             'user_id' => $user->id,
             'caption' => 'Text only',
+            'status' => 'draft',
+            'timezone' => 'UTC',
+        ]);
+
+        $errors = app(ProviderManager::class)->forAccount($account)->validate($post, $account);
+
+        $this->assertNotEmpty($errors);
+    }
+
+    public function test_tiktok_publishes_a_video_through_the_content_posting_api(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('posts/5/clip.mp4', str_repeat('a', 1024));
+
+        Http::fake([
+            'open.tiktokapis.com/*video/init*' => Http::response([
+                'data' => ['publish_id' => 'pub-1', 'upload_url' => 'https://upload.tiktok.test/v'],
+                'error' => ['code' => 'ok'],
+            ], 200),
+            'upload.tiktok.test/*' => Http::response('', 201),
+            'open.tiktokapis.com/*status/fetch*' => Http::response([
+                'data' => ['status' => 'PUBLISH_COMPLETE'],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $account = $this->account($user, 'tiktok');
+        $account->token()->update(['expires_at' => now()->addDay()]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'TikTok clip',
+            'status' => 'draft',
+            'timezone' => 'UTC',
+        ]);
+
+        PostMedia::create([
+            'post_id' => $post->id,
+            'disk' => 'public',
+            'path' => 'posts/5/clip.mp4',
+            'type' => 'video',
+            'mime_type' => 'video/mp4',
+            'size' => 1024,
+        ]);
+
+        $result = app(ProviderManager::class)->forAccount($account)->publish($post->fresh('media'), $account);
+
+        $this->assertTrue($result->ok, (string) $result->error);
+        $this->assertSame('pub-1', $result->externalId);
+    }
+
+    public function test_tiktok_validation_requires_a_video(): void
+    {
+        $user = User::factory()->create();
+        $account = $this->account($user, 'tiktok');
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'No video',
             'status' => 'draft',
             'timezone' => 'UTC',
         ]);

@@ -82,7 +82,9 @@ class YouTubeProvider extends AbstractProvider
         }
 
         $caption = (string) $post->caption;
-        $title = Str::limit(trim(Str::before($caption, "\n")) ?: 'AlSocial video', 95, '');
+        $options = (array) data_get($post->meta, 'platform_options.youtube', []);
+        $title = Str::limit(trim((string) ($options['title'] ?? '')) ?: (trim(Str::before($caption, "\n")) ?: 'AlSocial video'), 95, '');
+        $privacy = (string) ($options['privacy'] ?? config('services.youtube.privacy_status', 'public'));
 
         try {
             $init = Http::withToken($token)
@@ -93,7 +95,7 @@ class YouTubeProvider extends AbstractProvider
                         'description' => $caption,
                     ],
                     'status' => [
-                        'privacyStatus' => (string) config('services.youtube.privacy_status', 'public'),
+                        'privacyStatus' => $privacy,
                         'selfDeclaredMadeForKids' => false,
                     ],
                 ]);

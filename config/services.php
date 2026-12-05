@@ -93,10 +93,19 @@ return [
 
     'instagram' => [
         /*
-         * Instagram publishing reuses the Facebook app: the page token can act
-         * for the Instagram Business account linked to that page.
+         * Instagram Login (Business accounts), independent from Facebook Pages.
+         * Keys come from the Instagram product in the Meta app dashboard.
          */
         'enabled' => env('INSTAGRAM_ENABLED', false),
+        'client_id' => env('INSTAGRAM_APP_ID'),
+        'client_secret' => env('INSTAGRAM_APP_SECRET'),
+        'redirect' => env('INSTAGRAM_REDIRECT_URI'),
+        'graph_base' => env('INSTAGRAM_GRAPH_BASE', 'https://graph.instagram.com'),
+        'api_version' => env('INSTAGRAM_API_VERSION', 'v23.0'),
+        'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'INSTAGRAM_SCOPES',
+            'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights',
+        ))))),
     ],
 
     'threads' => [
@@ -116,6 +125,16 @@ return [
         'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
             'PINTEREST_SCOPES',
             'boards:read,pins:read,pins:write',
+        ))))),
+    ],
+
+    'tiktok' => [
+        'client_key' => env('TIKTOK_CLIENT_KEY'),
+        'client_secret' => env('TIKTOK_CLIENT_SECRET'),
+        'redirect' => env('TIKTOK_REDIRECT_URI'),
+        'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'TIKTOK_SCOPES',
+            'user.info.basic,video.publish,video.upload',
         ))))),
     ],
 

@@ -37,6 +37,7 @@ return [
         'instagram' => 'Instagram (business)',
         'threads' => 'Threads',
         'pinterest' => 'Pinterest',
+        'tiktok' => 'TikTok',
     ],
     'types' => [
         'page' => 'Page',

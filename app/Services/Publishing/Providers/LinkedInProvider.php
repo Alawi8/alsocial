@@ -44,8 +44,8 @@ class LinkedInProvider extends AbstractProvider
             $errors[] = __('posts.validation.too_many_images', ['limit' => 20]);
         }
 
-        if ($post->hasVideo()) {
-            $errors[] = __('posts.validation.linkedin_video_unsupported');
+        if ($post->media->where('type', 'video')->count() > 1) {
+            $errors[] = __('posts.validation.single_video_only');
         }
 
         if ($post->hasVideo() && $post->media->where('type', 'image')->isNotEmpty()) {
@@ -76,9 +76,25 @@ class LinkedInProvider extends AbstractProvider
         ];
 
         try {
-            $images = $post->media->where('type', 'image')->values();
+            $video = $post->media->firstWhere('type', 'video');
+            $videoUrn = null;
+            $images = $video === null ? $post->media->where('type', 'image')->values() : collect();
             $imageUrns = [];
             $uploadErrors = [];
+
+            if ($video !== null) {
+                $upload = $this->uploadVideo($video, $author, $token, $headers);
+
+                if ($upload['urn'] === null) {
+                    return PublishResult::failure(
+                        error: __('posts.errors.video_upload', ['message' => (string) $upload['error']]),
+                        request: ['endpoint' => 'rest/videos', 'author' => $author],
+                        durationMs: (int) round((microtime(true) - $startedAt) * 1000),
+                    );
+                }
+
+                $videoUrn = $upload['urn'];
+            }
 
             foreach ($images as $image) {
                 $upload = $this->uploadImage($image, $author, $token);
@@ -113,7 +129,9 @@ class LinkedInProvider extends AbstractProvider
                 'isReshareDisabledByAuthor' => false,
             ];
 
-            if (count($imageUrns) === 1) {
+            if ($videoUrn !== null) {
+                $payload['content'] = ['media' => ['id' => $videoUrn]];
+            } elseif (count($imageUrns) === 1) {
                 $payload['content'] = ['media' => ['id' => $imageUrns[0]]];
             } elseif (count($imageUrns) > 1) {
                 $payload['content'] = [
@@ -174,6 +192,106 @@ class LinkedInProvider extends AbstractProvider
                 request: ['endpoint' => 'rest/posts'],
                 durationMs: (int) round((microtime(true) - $startedAt) * 1000),
             );
+        }
+    }
+
+    /**
+     * Upload a video using LinkedIn's initialize → chunk upload → finalize flow.
+     *
+     * @param  array<string, string>  $headers
+     * @return array{urn: ?string, error: ?string}
+     */
+    private function uploadVideo(PostMedia $media, string $author, string $token, array $headers): array
+    {
+        $path = $this->mediaPath($media);
+
+        if ($path === null) {
+            return ['urn' => null, 'error' => __('posts.errors.media_missing', ['file' => $media->path])];
+        }
+
+        $size = (int) filesize($path);
+
+        $init = Http::withHeaders($headers)
+            ->timeout(60)
+            ->post('https://api.linkedin.com/rest/videos?action=initializeUpload', [
+                'initializeUploadRequest' => [
+                    'owner' => $author,
+                    'fileSizeBytes' => $size,
+                    'uploadCaptions' => false,
+                    'uploadThumbnail' => false,
+                ],
+            ]);
+
+        $videoUrn = $init->json('value.video');
+        $instructions = $init->json('value.uploadInstructions', []);
+        $uploadToken = (string) ($init->json('value.uploadToken') ?? '');
+
+        if (! $init->successful() || blank($videoUrn) || $instructions === []) {
+            return [
+                'urn' => null,
+                'error' => $this->errorFromResponse($init->json() ?? [], $init->status()),
+            ];
+        }
+
+        $uploadedPartIds = [];
+
+        foreach ($instructions as $index => $instruction) {
+            $first = (int) ($instruction['firstByte'] ?? 0);
+            $last = (int) ($instruction['lastByte'] ?? ($size - 1));
+            $chunk = file_get_contents($path, false, null, $first, max($last - $first + 1, 1));
+
+            $upload = Http::withHeaders([
+                'Authorization' => 'Bearer '.$token,
+                'Content-Type' => 'application/octet-stream',
+            ])->timeout(600)->withBody((string) $chunk, 'application/octet-stream')->put($instruction['uploadUrl']);
+
+            if (! $upload->successful()) {
+                return ['urn' => null, 'error' => __('posts.errors.image_upload', ['message' => 'HTTP '.$upload->status()])];
+            }
+
+            $etag = $upload->header('ETag');
+            $uploadedPartIds[] = $etag !== null ? trim($etag, '"') : (string) $index;
+        }
+
+        $finalize = Http::withHeaders($headers)
+            ->timeout(60)
+            ->post('https://api.linkedin.com/rest/videos?action=finalizeUpload', [
+                'finalizeUploadRequest' => [
+                    'video' => $videoUrn,
+                    'uploadToken' => $uploadToken,
+                    'uploadedPartIds' => $uploadedPartIds,
+                ],
+            ]);
+
+        if (! $finalize->successful()) {
+            return [
+                'urn' => null,
+                'error' => $this->errorFromResponse($finalize->json() ?? [], $finalize->status()),
+            ];
+        }
+
+        $this->waitForVideo((string) $videoUrn, $headers);
+
+        return ['urn' => (string) $videoUrn, 'error' => null];
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    private function waitForVideo(string $videoUrn, array $headers): void
+    {
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $response = Http::withHeaders($headers)
+                ->timeout(20)
+                ->get('https://api.linkedin.com/rest/videos/'.rawurlencode($videoUrn));
+
+            $status = $response->json('status');
+
+            if (in_array($status, ['AVAILABLE', 'PROCESSING_FAILED'], true)) {
+                return;
+            }
+
+            sleep(3);
         }
     }
 

@@ -12,9 +12,12 @@ use Illuminate\Support\Facades\Http;
 
 class InstagramProvider extends AbstractProvider
 {
-    private function graphVersion(): string
+    private function graphBase(): string
     {
-        return (string) config('services.facebook.graph_version', 'v21.0');
+        $base = rtrim((string) config('services.instagram.graph_base', 'https://graph.instagram.com'), '/');
+        $version = (string) config('services.instagram.api_version', 'v23.0');
+
+        return $base.'/'.$version;
     }
 
     public function driver(): string
@@ -63,7 +66,7 @@ class InstagramProvider extends AbstractProvider
         }
 
         $token = (string) $account->token->access_token;
-        $base = 'https://graph.facebook.com/'.$this->graphVersion().'/'.$igId;
+        $base = 'https://graph.instagram.com/';
 
         try {
             $video = $post->media->firstWhere('type', 'video');
@@ -160,7 +163,7 @@ class InstagramProvider extends AbstractProvider
             }
 
             $mediaId = (string) $body['id'];
-            $permalink = Http::timeout(20)->get('https://graph.facebook.com/'.$this->graphVersion().'/'.$mediaId, [
+            $permalink = Http::timeout(20)->get($this->graphBase().'/'.$mediaId, [
                 'fields' => 'permalink',
                 'access_token' => $token,
             ])->json('permalink');
@@ -185,7 +188,7 @@ class InstagramProvider extends AbstractProvider
     private function waitForContainer(string $containerId, string $token): void
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
-            $status = Http::timeout(20)->get('https://graph.facebook.com/'.$this->graphVersion().'/'.$containerId, [
+            $status = Http::timeout(20)->get($this->graphBase().'/'.$containerId, [
                 'fields' => 'status_code',
                 'access_token' => $token,
             ])->json('status_code');
@@ -217,7 +220,7 @@ class InstagramProvider extends AbstractProvider
         $metrics['unavailable'] = ['impressions', 'reach'];
 
         $response = Http::timeout(20)->get(
-            'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id.'/insights',
+            $this->graphBase().'/'.$target->external_post_id.'/insights',
             ['metric' => 'likes,comments,shares,saved', 'access_token' => $token],
         );
 
@@ -258,7 +261,7 @@ class InstagramProvider extends AbstractProvider
         }
 
         $response = Http::timeout(30)->delete(
-            'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id,
+            $this->graphBase().'/'.$target->external_post_id,
             ['access_token' => $token],
         );
 

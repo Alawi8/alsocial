@@ -146,6 +146,58 @@ class ProviderHttpTest extends TestCase
             && $request['attached_media[1][media_fbid]'] === 'photo-2');
     }
 
+    public function test_linkedin_publishes_a_video_through_the_chunked_upload_flow(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('posts/9/clip.mp4', str_repeat('a', 20));
+
+        Http::fake([
+            'api.linkedin.com/rest/videos?action=initializeUpload*' => Http::response([
+                'value' => [
+                    'video' => 'urn:li:video:C4E22AQ123',
+                    'uploadToken' => 'upload-token',
+                    'uploadInstructions' => [
+                        ['uploadUrl' => 'https://upload.linkedin.test/video', 'firstByte' => 0, 'lastByte' => 19],
+                    ],
+                ],
+            ], 200),
+            'upload.linkedin.test/*' => Http::response('', 200, ['ETag' => '"part-1"']),
+            'api.linkedin.com/rest/videos?action=finalizeUpload*' => Http::response([], 200),
+            'api.linkedin.com/rest/videos/urn*' => Http::response(['status' => 'AVAILABLE'], 200),
+            'api.linkedin.com/rest/posts' => Http::response('', 201, ['x-restli-id' => 'urn:li:share:999']),
+        ]);
+
+        $user = User::factory()->create();
+        $account = $this->linkedInAccount($user);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Video post',
+            'status' => 'draft',
+            'timezone' => 'UTC',
+        ]);
+
+        PostMedia::create([
+            'post_id' => $post->id,
+            'disk' => 'public',
+            'path' => 'posts/9/clip.mp4',
+            'type' => 'video',
+            'mime_type' => 'video/mp4',
+            'size' => 20,
+        ]);
+
+        app(PublishingService::class)->syncTargets($post, [$account->id]);
+        app(PublishingService::class)->publishNow($post);
+
+        $target = $post->fresh()->targets()->first();
+
+        $this->assertSame(PublishStatus::Published, $target->status);
+        $this->assertSame('urn:li:share:999', $target->external_post_id);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.linkedin.com/rest/posts'
+            && $request['content']['media']['id'] === 'urn:li:video:C4E22AQ123');
+    }
+
     public function test_delete_removes_a_published_facebook_post_from_the_platform(): void
     {
         Http::fake([

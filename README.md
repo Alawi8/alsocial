@@ -309,6 +309,69 @@ Setup:
    ```
 5. Connect the channel from `/accounts`, then publish a post with one video attached.
 
+### Instagram settings
+
+Instagram uses **Instagram Login** (Instagram API with Instagram Login), so it has its own keys and does not need a Facebook Page:
+
+```env
+INSTAGRAM_ENABLED=true
+INSTAGRAM_APP_ID=...
+INSTAGRAM_APP_SECRET=...
+INSTAGRAM_REDIRECT_URI="${APP_URL}/auth/instagram/callback"
+INSTAGRAM_API_VERSION=v23.0
+INSTAGRAM_SCOPES=instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights
+```
+
+Requirements:
+
+1. In the Meta app dashboard open **Instagram → API setup with Instagram login** and copy the **Instagram App ID** and **App Secret**.
+2. Add the Instagram Business permissions and register the redirect URI above.
+3. The account must be **Business/Creator** (no Facebook Page required).
+4. Media must be reachable over a public URL (`/storage/...`), because Instagram downloads the image/video itself.
+5. Supported: single image, carousel (up to 10 images), and Reels (one video). Text-only posts are rejected.
+
+`php artisan social:urls` prints the exact callback URL and scopes for every platform.
+
+### Threads and Pinterest settings
+
+```env
+THREADS_CLIENT_ID=...
+THREADS_CLIENT_SECRET=...
+THREADS_REDIRECT_URI="${APP_URL}/auth/threads/callback"
+THREADS_SCOPES=threads_basic,threads_content_publish,threads_manage_insights
+
+PINTEREST_CLIENT_ID=...
+PINTEREST_CLIENT_SECRET=...
+PINTEREST_REDIRECT_URI="${APP_URL}/auth/pinterest/callback"
+PINTEREST_SCOPES=boards:read,pins:read,pins:write
+```
+
+- Threads: text or text + one image; video is rejected for now.
+- Pinterest: one image per pin, published to the first board of the connected account (stored in the account meta as `board_id`).
+
+### TikTok settings
+
+TikTok uses **Login Kit** for authorization and the **Content Posting API** for uploads:
+
+```env
+TIKTOK_CLIENT_KEY=...
+TIKTOK_CLIENT_SECRET=...
+TIKTOK_REDIRECT_URI="${APP_URL}/auth/tiktok/callback"
+TIKTOK_SCOPES=user.info.basic,video.publish,video.upload
+```
+
+Requirements:
+
+1. Create an app on [developers.tiktok.com](https://developers.tiktok.com) and add **Login Kit** + **Content Posting API**.
+2. Verify your domain and register the redirect URI above.
+3. Request the **Direct Post** audit; until it is approved, posts are limited to the app's test users.
+4. Video only (no images/text), one video per post; uploading uses TikTok's chunked upload (5–64 MB chunks).
+5. The Content Posting API has **no delete endpoint**, so "delete from platforms" reports a clear message for TikTok targets.
+
+### LinkedIn video
+
+LinkedIn video publishing follows the documented flow: `POST /rest/videos?action=initializeUpload` → chunk `PUT` uploads → `POST /rest/videos?action=finalizeUpload` → poll `GET /rest/videos/{urn}` until `AVAILABLE` → `POST /rest/posts` with `content.media.id`. It requires `w_member_social` and works for both personal profiles and (approved) company pages.
+
 Notes:
 
 - Scopes: `youtube.upload` and `youtube.readonly`.

@@ -161,6 +161,80 @@
                 @enderror
             </section>
 
+            {{-- Platform specific options --}}
+            @php $providers = $this->selectedProviders; @endphp
+
+            @if (count($providers) > 0)
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 class="text-sm font-semibold text-slate-900">{{ __('posts.composer.platform_options') }}</h2>
+                    <p class="text-xs text-slate-500">{{ __('posts.composer.platform_options_hint') }}</p>
+
+                    <div class="mt-3 space-y-4">
+                        @if (in_array('pinterest', $providers, true))
+                            <div>
+                                <label class="mb-1.5 block text-xs font-medium text-slate-600">{{ __('posts.composer.pinterest_board') }}</label>
+                                <select wire:model="platformOptions.pinterest.board_id"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200">
+                                    <option value="">{{ __('posts.composer.pinterest_board_placeholder') }}</option>
+                                    @foreach ($this->pinterestBoards as $board)
+                                        <option value="{{ $board['id'] }}">{{ $board['name'] }}</option>
+                                    @endforeach
+                                </select>
+                                @error('platformOptions.pinterest.board_id')
+                                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        @endif
+
+                        @if (in_array('youtube', $providers, true))
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label class="mb-1.5 block text-xs font-medium text-slate-600">{{ __('posts.composer.youtube_title') }}</label>
+                                    <input type="text" wire:model="platformOptions.youtube.title" maxlength="95"
+                                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200">
+                                </div>
+                                <div>
+                                    <label class="mb-1.5 block text-xs font-medium text-slate-600">{{ __('posts.composer.visibility') }}</label>
+                                    <select wire:model="platformOptions.youtube.privacy"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200">
+                                        <option value="public">{{ __('posts.composer.privacy_public') }}</option>
+                                        <option value="unlisted">{{ __('posts.composer.privacy_unlisted') }}</option>
+                                        <option value="private">{{ __('posts.composer.privacy_private') }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if (in_array('tiktok', $providers, true))
+                            <div>
+                                <label class="mb-1.5 block text-xs font-medium text-slate-600">{{ __('posts.composer.visibility') }}</label>
+                                <select wire:model="platformOptions.tiktok.privacy"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200">
+                                    <option value="PUBLIC_TO_EVERYONE">{{ __('posts.composer.privacy_public') }}</option>
+                                    <option value="MUTUAL_FOLLOW_FRIENDS">{{ __('posts.composer.tiktok_friends') }}</option>
+                                    <option value="SELF_ONLY">{{ __('posts.composer.privacy_private') }}</option>
+                                </select>
+                            </div>
+
+                            <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="checkbox" wire:model="platformOptions.tiktok.allow_comments" class="h-4 w-4 rounded border-slate-300 text-violet-600">
+                                    {{ __('posts.composer.allow_comments') }}
+                                </label>
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="checkbox" wire:model="platformOptions.tiktok.allow_duet" class="h-4 w-4 rounded border-slate-300 text-violet-600">
+                                    {{ __('posts.composer.allow_duet') }}
+                                </label>
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="checkbox" wire:model="platformOptions.tiktok.allow_stitch" class="h-4 w-4 rounded border-slate-300 text-violet-600">
+                                    {{ __('posts.composer.allow_stitch') }}
+                                </label>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
             {{-- Schedule --}}
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="text-sm font-semibold text-slate-900">{{ __('posts.composer.schedule_section') }}</h2>
