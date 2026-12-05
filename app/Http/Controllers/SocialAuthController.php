@@ -6,6 +6,8 @@ use App\Enums\SocialProvider;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\OAuth\LinkedInOAuthClient;
+use App\Services\OAuth\PinterestOAuthClient;
+use App\Services\OAuth\ThreadsOAuthClient;
 use App\Services\OAuth\YouTubeOAuthClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +21,8 @@ class SocialAuthController extends Controller
     public function __construct(
         private readonly LinkedInOAuthClient $linkedin,
         private readonly YouTubeOAuthClient $youtube,
+        private readonly ThreadsOAuthClient $threads,
+        private readonly PinterestOAuthClient $pinterest,
     ) {}
 
     /**
@@ -34,10 +38,44 @@ class SocialAuthController extends Controller
                 ->with('error', __('accounts.company_disabled'));
         }
 
+        if ($enum === SocialProvider::Instagram && ! config('services.instagram.enabled')) {
+            return redirect()
+                ->route('accounts.index')
+                ->with('error', __('accounts.instagram_disabled'));
+        }
+
         if (! $this->hasCredentials($enum)) {
             return redirect()
                 ->route('accounts.index')
                 ->with('error', __('accounts.credentials_missing', ['platform' => $enum->shortName()]));
+        }
+
+        if ($enum->driver() === 'threads') {
+            $state = Str::random(40);
+            $redirectUri = config('services.threads.redirect') ?: route('social.callback', 'threads');
+
+            session([
+                'threads_oauth_state' => $state,
+                'threads_oauth_redirect' => $redirectUri,
+            ]);
+
+            return redirect()->away(
+                $this->threads->authorizationUrl($this->scopes($enum), $state, $redirectUri),
+            );
+        }
+
+        if ($enum->driver() === 'pinterest') {
+            $state = Str::random(40);
+            $redirectUri = config('services.pinterest.redirect') ?: route('social.callback', 'pinterest');
+
+            session([
+                'pinterest_oauth_state' => $state,
+                'pinterest_oauth_redirect' => $redirectUri,
+            ]);
+
+            return redirect()->away(
+                $this->pinterest->authorizationUrl($this->scopes($enum), $state, $redirectUri),
+            );
         }
 
         if ($enum->driver() === 'youtube') {
@@ -75,6 +113,14 @@ class SocialAuthController extends Controller
             );
         }
 
+        if ($enum === SocialProvider::Instagram) {
+            return Socialite::driver('facebook')
+                ->redirectUrl(route('social.callback', 'instagram'))
+                ->setScopes($this->scopes($enum))
+                ->fields(['name', 'picture.width(1920)'])
+                ->redirect();
+        }
+
         // Facebook keeps using Socialite. setScopes() replaces Socialite's
         // default "email" scope, which is not needed and may be unavailable.
         return Socialite::driver('facebook')
@@ -94,6 +140,9 @@ class SocialAuthController extends Controller
             $accounts = match ($enum->driver()) {
                 'linkedin' => $this->handleLinkedInCallback($enum, $request),
                 'youtube' => $this->handleYouTubeCallback($request),
+                'instagram' => $this->handleInstagramCallback($request),
+                'threads' => $this->handleThreadsCallback($request),
+                'pinterest' => $this->handlePinterestCallback($request),
                 default => $this->handleFacebookCallback($enum),
             };
         } catch (\Throwable $e) {
@@ -436,6 +485,202 @@ class SocialAuthController extends Controller
     /**
      * @return array<int, SocialAccount>
      */
+    private function handleInstagramCallback(Request $request): array
+    {
+        $remote = Socialite::driver('facebook')
+            ->redirectUrl(route('social.callback', 'instagram'))
+            ->fields(['name', 'picture.width(1920)'])
+            ->user();
+
+        $version = config('services.facebook.graph_version', 'v21.0');
+
+        $response = Http::timeout(30)->get('https://graph.facebook.com/'.$version.'/me/accounts', [
+            'access_token' => $remote->token,
+            'fields' => 'id,name,access_token,instagram_business_account{id,username,profile_picture_url}',
+            'limit' => 100,
+        ]);
+
+        if (! $response->successful()) {
+            throw new \RuntimeException(
+                (string) (data_get($response->json(), 'error.message') ?: 'Facebook pages request failed.'),
+            );
+        }
+
+        $user = $request->user();
+        $created = [];
+
+        foreach ($response->json('data', []) as $page) {
+            $ig = $page['instagram_business_account'] ?? null;
+
+            if (blank($ig['id'] ?? null)) {
+                continue;
+            }
+
+            $account = SocialAccount::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'provider' => SocialProvider::Instagram,
+                    'provider_account_id' => (string) $ig['id'],
+                ],
+                [
+                    'name' => $ig['username'] ?? 'Instagram Account',
+                    'username' => $ig['username'] ?? null,
+                    'avatar_url' => $ig['profile_picture_url'] ?? null,
+                    'account_type' => 'business',
+                    'status' => 'connected',
+                    'token_expires_at' => null,
+                    'meta' => [
+                        'connected_via' => 'oauth',
+                        'page_id' => $page['id'] ?? null,
+                    ],
+                ],
+            );
+
+            $account->token()->create([
+                'access_token' => $page['access_token'] ?? $remote->token,
+                'refresh_token' => null,
+                'token_type' => 'Bearer',
+                'scopes' => ['instagram_basic', 'instagram_content_publish'],
+                'expires_at' => null,
+                'refreshed_at' => now(),
+            ]);
+
+            $created[] = $account;
+        }
+
+        if ($created === []) {
+            throw new \RuntimeException(__('accounts.instagram_no_accounts'));
+        }
+
+        return $created;
+    }
+
+    /**
+     * @return array<int, SocialAccount>
+     */
+    private function handleThreadsCallback(Request $request): array
+    {
+        $request->validate([
+            'code' => ['required', 'string'],
+            'state' => ['required', 'string'],
+        ]);
+
+        $expectedState = $request->session()->pull('threads_oauth_state');
+        $redirectUri = $request->session()->pull('threads_oauth_redirect');
+
+        if (! is_string($expectedState) || ! hash_equals($expectedState, (string) $request->query('state'))) {
+            throw new \RuntimeException('Invalid OAuth state. Please try connecting again.');
+        }
+
+        if (! is_string($redirectUri) || $redirectUri === '') {
+            throw new \RuntimeException('Missing OAuth redirect URI. Please try connecting again.');
+        }
+
+        $short = $this->threads->exchangeCode((string) $request->query('code'), $redirectUri);
+        $long = $this->threads->longLivedToken($short['access_token']);
+        $profile = $this->threads->profile($long['access_token']);
+        $expiresAt = now()->addSeconds((int) ($long['expires_in'] ?? 5184000));
+
+        $user = $request->user();
+
+        $account = SocialAccount::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'provider' => SocialProvider::Threads,
+                'provider_account_id' => $profile['id'],
+            ],
+            [
+                'name' => $profile['username'] ?? 'Threads Account',
+                'username' => $profile['username'],
+                'avatar_url' => $profile['avatar'],
+                'account_type' => 'profile',
+                'status' => 'connected',
+                'token_expires_at' => $expiresAt,
+                'meta' => ['connected_via' => 'oauth'],
+            ],
+        );
+
+        $account->token()->create([
+            'access_token' => $long['access_token'],
+            'refresh_token' => null,
+            'token_type' => 'Bearer',
+            'scopes' => ['threads_basic', 'threads_content_publish'],
+            'expires_at' => $expiresAt,
+            'refreshed_at' => now(),
+        ]);
+
+        return [$account];
+    }
+
+    /**
+     * @return array<int, SocialAccount>
+     */
+    private function handlePinterestCallback(Request $request): array
+    {
+        $request->validate([
+            'code' => ['required', 'string'],
+            'state' => ['required', 'string'],
+        ]);
+
+        $expectedState = $request->session()->pull('pinterest_oauth_state');
+        $redirectUri = $request->session()->pull('pinterest_oauth_redirect');
+
+        if (! is_string($expectedState) || ! hash_equals($expectedState, (string) $request->query('state'))) {
+            throw new \RuntimeException('Invalid OAuth state. Please try connecting again.');
+        }
+
+        if (! is_string($redirectUri) || $redirectUri === '') {
+            throw new \RuntimeException('Missing OAuth redirect URI. Please try connecting again.');
+        }
+
+        $token = $this->pinterest->exchangeCode((string) $request->query('code'), $redirectUri);
+        $profile = $this->pinterest->user($token['access_token']);
+        $boards = $this->pinterest->boards($token['access_token']);
+
+        if ($boards === []) {
+            throw new \RuntimeException(__('accounts.pinterest_no_boards'));
+        }
+
+        $expiresAt = now()->addSeconds((int) ($token['expires_in'] ?? 2592000));
+        $user = $request->user();
+
+        $account = SocialAccount::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'provider' => SocialProvider::Pinterest,
+                'provider_account_id' => (string) ($profile['username'] ?? 'pinterest'),
+            ],
+            [
+                'name' => $profile['username'] ?? 'Pinterest Account',
+                'username' => $profile['username'],
+                'avatar_url' => $profile['avatar'],
+                'account_type' => 'boards',
+                'status' => 'connected',
+                'token_expires_at' => $expiresAt,
+                'meta' => [
+                    'connected_via' => 'oauth',
+                    'board_id' => $boards[0]['id'],
+                    'board_name' => $boards[0]['name'],
+                    'boards' => $boards,
+                ],
+            ],
+        );
+
+        $account->token()->create([
+            'access_token' => $token['access_token'],
+            'refresh_token' => $token['refresh_token'] ?? null,
+            'token_type' => 'Bearer',
+            'scopes' => ['boards:read', 'pins:read', 'pins:write'],
+            'expires_at' => $expiresAt,
+            'refreshed_at' => now(),
+        ]);
+
+        return [$account];
+    }
+
+    /**
+     * @return array<int, SocialAccount>
+     */
     private function handleYouTubeCallback(Request $request): array
     {
         $request->validate([
@@ -547,6 +792,20 @@ class SocialAuthController extends Controller
             return $this->youtube->configured();
         }
 
+        if ($provider->driver() === 'threads') {
+            return $this->threads->configured();
+        }
+
+        if ($provider->driver() === 'pinterest') {
+            return $this->pinterest->configured();
+        }
+
+        if ($provider->driver() === 'instagram') {
+            return (bool) config('services.instagram.enabled')
+                && filled(config('services.facebook.client_id'))
+                && filled(config('services.facebook.client_secret'));
+        }
+
         $driver = $provider->driver();
 
         return filled(config("services.{$driver}.client_id"))
@@ -571,11 +830,31 @@ class SocialAuthController extends Controller
             'w_member_social',
         ]);
 
+        $threads = (array) config('services.threads.scopes', [
+            'threads_basic',
+            'threads_content_publish',
+        ]);
+
+        $pinterest = (array) config('services.pinterest.scopes', [
+            'boards:read',
+            'pins:read',
+            'pins:write',
+        ]);
+
         return match ($provider) {
             // "public_profile" and "email" are intentionally not requested:
             // the page publishing flow does not need them and apps without
             // those permissions reject the whole dialog with "Invalid Scopes".
             SocialProvider::Facebook => $facebook,
+            SocialProvider::Instagram => [
+                'pages_show_list',
+                'pages_read_engagement',
+                'instagram_basic',
+                'instagram_content_publish',
+                'instagram_manage_insights',
+            ],
+            SocialProvider::Threads => $threads,
+            SocialProvider::Pinterest => $pinterest,
             SocialProvider::LinkedInPersonal => $linkedin,
             SocialProvider::LinkedInCompany => array_values(array_unique(array_merge($linkedin, [
                 'w_organization_social',

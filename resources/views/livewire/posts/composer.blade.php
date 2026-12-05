@@ -130,11 +130,31 @@
                     </div>
                 @endif
 
-                <label class="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm font-medium text-slate-600 transition hover:border-violet-400 hover:text-violet-700">
-                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V6.75Z"/></svg>
-                    {{ __('posts.composer.upload_media') }}
-                    <input type="file" wire:model="uploads" multiple accept="image/*,video/mp4,video/quicktime" class="sr-only">
-                </label>
+                <div
+                    x-data="{ uploading: false, progress: 0 }"
+                    x-on:livewire-upload-start="uploading = true; progress = 0"
+                    x-on:livewire-upload-progress="progress = $event.detail.progress"
+                    x-on:livewire-upload-finish="uploading = false; progress = 100"
+                    x-on:livewire-upload-error="uploading = false"
+                    x-on:livewire-upload-cancel="uploading = false"
+                >
+                    <label class="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm font-medium text-slate-600 transition hover:border-violet-400 hover:text-violet-700">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V6.75Z"/></svg>
+                        {{ __('posts.composer.upload_media') }}
+                        <input type="file" wire:model="uploads" multiple accept="image/*,video/mp4,video/quicktime,video/webm" class="sr-only">
+                    </label>
+
+                    <div x-show="uploading" x-cloak class="mt-3">
+                        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                            <span>جارٍ رفع الملف…</span>
+                            <span x-text="progress + '%'"></span>
+                        </div>
+                        <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div class="h-2 rounded-full bg-violet-600 transition-all duration-150" :style="`width: ${progress}%`"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <p class="mt-1.5 text-xs text-slate-400">{{ __('posts.composer.upload_hint') }}</p>
                 @error('uploads.*')
                     <p class="mt-1.5 text-xs font-medium text-rose-600">{{ $message }}</p>

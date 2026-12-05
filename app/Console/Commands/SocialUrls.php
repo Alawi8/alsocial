@@ -35,6 +35,21 @@ class SocialUrls extends Command
         $this->line('  scopes: '.implode(', ', (array) config('services.youtube.scopes')));
         $this->newLine();
 
+        $this->info('Instagram (uses the Facebook app)');
+        $this->line('  '.$this->callbackUrl('instagram'));
+        $this->line('  scopes: pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish');
+        $this->newLine();
+
+        $this->info('Threads (Meta)');
+        $this->line('  '.$this->callbackUrl('threads'));
+        $this->line('  scopes: '.implode(', ', (array) config('services.threads.scopes')));
+        $this->newLine();
+
+        $this->info('Pinterest');
+        $this->line('  '.$this->callbackUrl('pinterest'));
+        $this->line('  scopes: '.implode(', ', (array) config('services.pinterest.scopes')));
+        $this->newLine();
+
         $this->comment('Register these values exactly (same scheme, host, port and path, no trailing slash).');
 
         return self::SUCCESS;
@@ -47,6 +62,8 @@ class SocialUrls extends Command
             'linkedin_company' => config('services.linkedin.redirect_company'),
             'facebook' => config('services.facebook.redirect'),
             'youtube' => config('services.youtube.redirect'),
+            'threads' => config('services.threads.redirect'),
+            'pinterest' => config('services.pinterest.redirect'),
             default => null,
         };
 

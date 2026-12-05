@@ -75,6 +75,12 @@ class Index extends Component
 
     private function hasCredentials(SocialProvider $provider): bool
     {
+        if ($provider === SocialProvider::Instagram) {
+            return (bool) config('services.instagram.enabled')
+                && filled(config('services.facebook.client_id'))
+                && filled(config('services.facebook.client_secret'));
+        }
+
         $driver = $provider->driver();
 
         return filled(config("services.{$driver}.client_id"))

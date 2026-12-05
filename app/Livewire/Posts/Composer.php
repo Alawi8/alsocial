@@ -71,7 +71,7 @@ class Composer extends Component
             'accountIds' => ['required', 'array', 'min:1'],
             'accountIds.*' => ['integer'],
             'uploads' => ['array', 'max:10'],
-            'uploads.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,gif,webp,mp4,mov'],
+            'uploads.*' => ['file', 'max:262144', 'mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,m4v'],
             'scheduledAt' => [$this->publishMode === 'schedule' ? 'required' : 'nullable', 'date'],
         ];
     }

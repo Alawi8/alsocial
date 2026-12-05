@@ -6,7 +6,10 @@ use App\Enums\SocialProvider;
 use App\Models\SocialAccount;
 use App\Services\Publishing\Contracts\PublishingProvider;
 use App\Services\Publishing\Providers\FacebookProvider;
+use App\Services\Publishing\Providers\InstagramProvider;
 use App\Services\Publishing\Providers\LinkedInProvider;
+use App\Services\Publishing\Providers\PinterestProvider;
+use App\Services\Publishing\Providers\ThreadsProvider;
 use App\Services\Publishing\Providers\YouTubeProvider;
 use InvalidArgumentException;
 
@@ -24,8 +27,11 @@ class ProviderManager
     public function __construct()
     {
         $this->register(new FacebookProvider);
+        $this->register(new InstagramProvider);
+        $this->register(new ThreadsProvider);
         $this->register(new LinkedInProvider);
         $this->register(app(YouTubeProvider::class));
+        $this->register(new PinterestProvider);
     }
 
     public function register(PublishingProvider $provider): void

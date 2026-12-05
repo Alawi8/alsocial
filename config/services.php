@@ -91,4 +91,32 @@ return [
         ))))),
     ],
 
+    'instagram' => [
+        /*
+         * Instagram publishing reuses the Facebook app: the page token can act
+         * for the Instagram Business account linked to that page.
+         */
+        'enabled' => env('INSTAGRAM_ENABLED', false),
+    ],
+
+    'threads' => [
+        'client_id' => env('THREADS_CLIENT_ID'),
+        'client_secret' => env('THREADS_CLIENT_SECRET'),
+        'redirect' => env('THREADS_REDIRECT_URI'),
+        'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'THREADS_SCOPES',
+            'threads_basic,threads_content_publish,threads_manage_insights',
+        ))))),
+    ],
+
+    'pinterest' => [
+        'client_id' => env('PINTEREST_CLIENT_ID'),
+        'client_secret' => env('PINTEREST_CLIENT_SECRET'),
+        'redirect' => env('PINTEREST_REDIRECT_URI'),
+        'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'PINTEREST_SCOPES',
+            'boards:read,pins:read,pins:write',
+        ))))),
+    ],
+
 ];
