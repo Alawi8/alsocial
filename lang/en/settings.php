@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'title' => 'Settings',
+    'subtitle' => 'Control platform features and how errors are displayed.',
+    'developers_link' => 'Developers',
+    'section_features' => 'Features',
+    'section_features_hint' => 'Enable or disable platform sections.',
+    'section_errors' => 'Errors & diagnostics',
+    'section_errors_hint' => 'Control error display and logging.',
+    'setting' => 'Setting',
+    'status' => 'Status',
+    'action' => 'Action',
+    'enabled' => 'Enabled',
+    'disabled' => 'Disabled',
+    'saved' => 'Setting saved.',
+    'features' => [
+        'analytics' => 'Analytics',
+        'scheduling' => 'Scheduling',
+        'import' => 'Import previous posts',
+        'bulk_delete' => 'Bulk delete',
+    ],
+    'errors_settings' => [
+        'show_errors' => 'Show errors inside pages',
+        'show_error_logs' => 'Show error log viewer',
+        'show_api_raw' => 'Show raw API messages',
+    ],
+    'error_log' => 'Error log',
+    'error_log_hint' => 'Latest errors captured automatically.',
+    'refresh' => 'Refresh',
+    'clear' => 'Clear',
+    'clear_confirm' => 'Clear all entries?',
+    'no_errors' => 'No errors recorded.',
+    'error_message' => 'Message',
+    'error_url' => 'Request',
+    'error_time' => 'Time',
+    'errors_cleared' => 'Error log cleared.',
+];

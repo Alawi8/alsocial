@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Livewire\Auth\Login;
+use App\Livewire\Settings\Index as SettingsPage;
 use App\Models\Post;
 use App\Models\PostAnalytics;
+use App\Models\Setting;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -33,7 +35,7 @@ class PagesSmokeTest extends TestCase
 
         $user = User::where('email', 'demo@alsocial.test')->firstOrFail();
 
-        foreach (['/', '/accounts', '/composer', '/calendar', '/posts', '/analytics'] as $uri) {
+        foreach (['/', '/accounts', '/composer', '/calendar', '/posts', '/analytics', '/settings', '/developers'] as $uri) {
             $this->actingAs($user)->get($uri)->assertOk();
         }
     }
@@ -170,5 +172,16 @@ class PagesSmokeTest extends TestCase
         $this->app->setLocale('en');
 
         $this->actingAs($user)->get('/')->assertOk()->assertSee(__('dashboard.title'));
+    }
+
+    public function test_settings_toggle_persists_and_disables_analytics(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::test(SettingsPage::class)->call('toggle', 'features.analytics');
+
+        $this->assertFalse(Setting::bool('features.analytics', true));
+
+        $this->actingAs($user)->get('/analytics')->assertNotFound();
     }
 }

@@ -375,48 +375,115 @@ class LinkedInProvider extends AbstractProvider
     }
 
     /**
-     * @return array{impressions: int, reach: int, reactions: int, comments: int, shares: int, clicks?: int, source: string}
+     * LinkedIn analytics: organization posts use the share statistics endpoint,
+     * member posts use socialActions (partner gated).
+     *
+     * @return array<string, mixed>
      */
     public function fetchMetrics(PostTarget $target): array
     {
-        if (blank($target->external_post_id)) {
-            return $this->emptyMetrics();
-        }
-
-        $token = $target->socialAccount?->token?->access_token;
-
-        if (blank($token)) {
-            return $this->emptyMetrics();
-        }
-
         $metrics = $this->emptyMetrics();
 
+        if (blank($target->external_post_id)) {
+            $metrics['unavailable'] = ['all'];
+
+            return $metrics;
+        }
+
+        $account = $target->socialAccount;
+        $token = $account?->token?->access_token;
+
+        if (blank($token)) {
+            $metrics['unavailable'] = ['all'];
+
+            return $metrics;
+        }
+
+        $headers = [
+            'Authorization' => 'Bearer '.$token,
+            'X-Restli-Protocol-Version' => '2.0.0',
+            'LinkedIn-Version' => $this->apiVersion(),
+        ];
+
         try {
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer '.$token,
-                'X-Restli-Protocol-Version' => '2.0.0',
-                'LinkedIn-Version' => $this->apiVersion(),
-            ])->timeout(20)->get(
+            if ($account->provider === SocialProvider::LinkedInCompany) {
+                $organization = 'urn:li:organization:'.$account->provider_account_id;
+                $share = (string) $target->external_post_id;
+
+                $response = Http::withHeaders($headers)->timeout(20)->get(
+                    'https://api.linkedin.com/rest/organizationalEntityShareStatistics',
+                    [
+                        'q' => 'organizationalEntity',
+                        'organizationalEntity' => $organization,
+                        'shares' => 'List('.$share.')',
+                    ],
+                );
+
+                $body = $response->json() ?? [];
+
+                if (! $response->successful()) {
+                    $message = $this->errorFromResponse($body, $response->status());
+
+                    return array_merge($metrics, [
+                        'source' => 'error',
+                        'error' => $message,
+                        'unavailable' => ['impressions', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'engagement'],
+                        'reasons' => ['all' => $this->classifyError($message)],
+                    ]);
+                }
+
+                $stats = (array) data_get($body, 'elements.0.totalShareStatistics', []);
+
+                return array_merge($metrics, [
+                    'impressions' => (int) ($stats['impressionCount'] ?? 0),
+                    'reach' => (int) ($stats['uniqueImpressionsCount'] ?? 0),
+                    'reactions' => (int) ($stats['likeCount'] ?? 0),
+                    'comments' => (int) ($stats['commentCount'] ?? 0),
+                    'shares' => (int) ($stats['shareCount'] ?? 0),
+                    'clicks' => (int) ($stats['clickCount'] ?? 0),
+                    'engagement' => round((float) ($stats['engagement'] ?? 0), 2),
+                    'source' => 'api',
+                ]);
+            }
+
+            $response = Http::withHeaders($headers)->timeout(20)->get(
                 // Rest.li path variables must be URL encoded (urn:li:share:...).
                 'https://api.linkedin.com/rest/socialActions/'.rawurlencode((string) $target->external_post_id),
             );
 
             $body = $response->json() ?? [];
 
-            if ($response->successful()) {
-                $metrics['reactions'] = (int) ($body['likesSummary']['totalLikes'] ?? 0);
-                $metrics['comments'] = (int) ($body['commentsSummary']['totalFirstLevelComments'] ?? 0);
-                $metrics['source'] = 'api';
-            } else {
-                $metrics['source'] = 'error';
-                $metrics['error'] = $this->errorFromResponse($body, $response->status());
+            if (! $response->successful()) {
+                $message = $this->errorFromResponse($body, $response->status());
+                $reason = $this->classifyError($message);
+
+                return array_merge($metrics, [
+                    'source' => 'error',
+                    'error' => __('analytics.reasons.'.$reason),
+                    'unavailable' => ['impressions', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'engagement'],
+                    'reasons' => ['all' => $reason],
+                ]);
             }
 
-            return $metrics;
+            return array_merge($metrics, [
+                'reactions' => (int) ($body['likesSummary']['totalLikes'] ?? 0),
+                'comments' => (int) ($body['commentsSummary']['totalFirstLevelComments'] ?? 0),
+                'source' => 'partial',
+                'unavailable' => ['impressions', 'reach', 'shares', 'clicks', 'engagement'],
+                'error' => __('analytics.member_metrics_limited'),
+                'reasons' => [
+                    'impressions' => 'linkedin_partner_required',
+                    'reach' => 'linkedin_partner_required',
+                    'shares' => 'linkedin_partner_required',
+                    'clicks' => 'linkedin_partner_required',
+                    'engagement' => 'linkedin_partner_required',
+                ],
+            ]);
         } catch (ConnectionException $e) {
             return array_merge($this->emptyMetrics(), [
                 'source' => 'error',
                 'error' => __('posts.errors.connection', ['message' => $e->getMessage()]),
+                'unavailable' => ['all'],
             ]);
         }
     }

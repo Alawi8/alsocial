@@ -132,6 +132,7 @@ return [
         'client_key' => env('TIKTOK_CLIENT_KEY'),
         'client_secret' => env('TIKTOK_CLIENT_SECRET'),
         'redirect' => env('TIKTOK_REDIRECT_URI'),
+        'privacy_level' => env('TIKTOK_PRIVACY_LEVEL', 'PUBLIC_TO_EVERYONE'),
         'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) env(
             'TIKTOK_SCOPES',
             'user.info.basic,video.publish,video.upload',

@@ -51,14 +51,19 @@ class SyncPostMetrics extends Command
                     'reactions' => (int) ($metrics['reactions'] ?? 0),
                     'comments' => (int) ($metrics['comments'] ?? 0),
                     'shares' => (int) ($metrics['shares'] ?? 0),
-                    'clicks' => $metrics['clicks'] ?? null,
-                    'source' => $metrics['source'] ?? 'api',
+                    'clicks' => (int) ($metrics['clicks'] ?? 0),
+                    'source' => $metrics['source'] ?? 'unavailable',
                     'fetched_at' => now(),
                     'meta' => array_filter([
                         'error' => $error,
-                        'warning' => $metrics['warning'] ?? null,
                         'unavailable' => $metrics['unavailable'] ?? null,
-                    ]) ?: null,
+                        'errors' => $metrics['errors'] ?? null,
+                        'reasons' => $metrics['reasons'] ?? null,
+                        'video_views' => $metrics['video_views'] ?? 0,
+                        'engagement' => $metrics['engagement'] ?? 0,
+                        'breakdown' => $metrics['breakdown'] ?? null,
+                        'url' => $metrics['url'] ?? null,
+                    ], fn ($value) => $value !== null && $value !== []),
                 ],
             );
 

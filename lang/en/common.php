@@ -56,4 +56,6 @@ return [
     'none' => 'None',
     'yes' => 'Yes',
     'no' => 'No',
+    'settings' => 'Settings',
+    'developers' => 'Developers',
 ];

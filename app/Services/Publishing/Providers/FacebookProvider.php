@@ -251,93 +251,147 @@ class FacebookProvider extends AbstractProvider
     }
 
     /**
-     * @return array{impressions: int, reach: int, reactions: int, comments: int, shares: int, clicks?: int, source: string}
+     * Best-effort Facebook post insights.
+     *
+     * Meta deprecated several post level metrics, so every metric is requested
+     * on its own and the ones the API refuses are reported as unavailable.
+     *
+     * @return array<string, mixed>
      */
     public function fetchMetrics(PostTarget $target): array
     {
+        $metrics = $this->emptyMetrics();
+
         if (blank($target->external_post_id)) {
-            return $this->emptyMetrics();
+            $metrics['unavailable'] = ['all'];
+
+            return $metrics;
         }
 
         $token = $target->socialAccount?->token?->access_token;
 
         if (blank($token)) {
-            return $this->emptyMetrics();
-        }
-
-        $metrics = $this->emptyMetrics();
-
-        try {
-            // post_impressions / post_impressions_unique are no longer valid
-            // insights metrics for page posts, so only supported metrics are
-            // requested and the unsupported ones are flagged as unavailable.
-            $insightsResponse = Http::timeout(20)->get(
-                'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id.'/insights',
-                [
-                    'metric' => 'post_reactions_by_type_total,post_engagements,post_clicks',
-                    'access_token' => $token,
-                ],
-            );
-
-            $insights = $insightsResponse->json() ?? [];
-
-            if (! $insightsResponse->successful()) {
-                $metrics['source'] = 'error';
-                $metrics['error'] = $this->errorFromResponse($insights, $insightsResponse->status());
-
-                return $metrics;
-            }
-
-            foreach ($insights['data'] ?? [] as $row) {
-                $value = $row['values'][0]['value'] ?? 0;
-
-                if (is_array($value)) {
-                    $value = array_sum($value);
-                }
-
-                match ($row['name'] ?? '') {
-                    'post_reactions_by_type_total' => $metrics['reactions'] = (int) $value,
-                    'post_clicks' => $metrics['clicks'] = (int) $value,
-                    default => null,
-                };
-            }
-
-            $metrics['unavailable'] = ['impressions', 'reach'];
-
-            $summaryResponse = Http::timeout(20)->get(
-                'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id,
-                [
-                    'fields' => 'comments.summary(total_count),shares',
-                    'access_token' => $token,
-                ],
-            );
-
-            $summary = $summaryResponse->json() ?? [];
-
-            if (! $summaryResponse->successful()) {
-                // Comments/shares need pages_read_user_content; keep the
-                // insights data we already have and flag the missing fields.
-                $metrics['unavailable'] = array_merge(
-                    $metrics['unavailable'] ?? [],
-                    ['comments', 'shares'],
-                );
-                $metrics['warning'] = $this->errorFromResponse($summary, $summaryResponse->status());
-                $metrics['source'] = 'api';
-
-                return $metrics;
-            }
-
-            $metrics['comments'] = (int) ($summary['comments']['summary']['total_count'] ?? 0);
-            $metrics['shares'] = (int) ($summary['shares']['count'] ?? 0);
-            $metrics['source'] = 'api';
+            $metrics['unavailable'] = ['all'];
 
             return $metrics;
-        } catch (ConnectionException $e) {
-            return array_merge($this->emptyMetrics(), [
+        }
+
+        $base = 'https://graph.facebook.com/'.$this->graphVersion().'/'.$target->external_post_id;
+        $unavailable = [];
+        $errors = [];
+        $reasons = [];
+
+        // Probe the object first: deleted posts or missing page permissions make
+        // every insights call fail, which only produces noise.
+        $probe = Http::timeout(15)->get($base, [
+            'fields' => 'id',
+            'access_token' => $token,
+        ]);
+
+        if (! $probe->successful() || blank($probe->json('id'))) {
+            $message = (string) data_get($probe->json(), 'error.message');
+            $reason = $this->classifyError($message);
+
+            return array_merge($metrics, [
                 'source' => 'error',
-                'error' => __('posts.errors.connection', ['message' => $e->getMessage()]),
+                'error' => __('analytics.reasons.'.$reason),
+                'unavailable' => ['all'],
+                'errors' => ['object' => $message],
+                'reasons' => ['all' => $reason],
             ]);
         }
+
+        $shares = Http::timeout(20)->get($base, [
+            'fields' => 'shares',
+            'access_token' => $token,
+        ]);
+
+        if ($shares->successful()) {
+            $metrics['shares'] = (int) data_get($shares->json() ?? [], 'shares.count', 0);
+        } else {
+            $unavailable[] = 'shares';
+            $errors['shares'] = $this->errorFromResponse($shares->json() ?? [], $shares->status());
+            $reasons['shares'] = $this->classifyError($errors['shares']);
+        }
+
+        $reactions = Http::timeout(20)->get($base, [
+            // Reactions on Page posts require pages_read_user_content.
+            'fields' => 'reactions.summary(total_count).limit(0),permalink_url',
+            'access_token' => $token,
+        ]);
+
+        if ($reactions->successful()) {
+            $body = $reactions->json() ?? [];
+            $metrics['reactions'] = (int) data_get($body, 'reactions.summary.total_count', 0);
+            $metrics['url'] = data_get($body, 'permalink_url');
+        } else {
+            $unavailable[] = 'reactions';
+            $errors['reactions'] = $this->errorFromResponse($reactions->json() ?? [], $reactions->status());
+            $reasons['reactions'] = $this->classifyError($errors['reactions']);
+        }
+
+        $comments = Http::timeout(20)->get($base, [
+            'fields' => 'comments.summary(total_count).limit(0)',
+            'access_token' => $token,
+        ]);
+
+        if ($comments->successful()) {
+            $metrics['comments'] = (int) data_get($comments->json() ?? [], 'comments.summary.total_count', 0);
+        } else {
+            $unavailable[] = 'comments';
+            $errors['comments'] = $this->errorFromResponse($comments->json() ?? [], $comments->status());
+            $reasons['comments'] = $this->classifyError($errors['comments']);
+        }
+
+        $succeeded = $shares->successful() || $reactions->successful() || $comments->successful();
+
+        $insights = [
+            'impressions' => 'post_impressions',
+            'reach' => 'post_impressions_unique',
+            'clicks' => 'post_clicks',
+            'video_views' => 'post_video_views',
+            'engagement' => 'post_engagements',
+        ];
+
+        foreach ($insights as $key => $metric) {
+            $response = Http::timeout(20)->get($base.'/insights', [
+                'metric' => $metric,
+                'period' => 'lifetime',
+                'access_token' => $token,
+            ]);
+
+            $value = data_get($response->json(), 'data.0.values.0.value', 0);
+
+            if ($response->successful()) {
+                // A valid metric with no data yet returns an empty list.
+                $metrics[$key] = is_numeric($value) ? (int) $value : 0;
+                $succeeded = true;
+            } else {
+                $unavailable[] = $key;
+                $errors[$key] = $this->errorFromResponse($response->json() ?? [], $response->status());
+                $reasons[$key] = $this->classifyError($errors[$key]);
+            }
+        }
+
+        $breakdown = Http::timeout(20)->get($base.'/insights', [
+            'metric' => 'post_reactions_by_type_total',
+            'period' => 'lifetime',
+            'access_token' => $token,
+        ]);
+
+        $value = data_get($breakdown->json(), 'data.0.values.0.value');
+
+        if ($breakdown->successful() && is_array($value)) {
+            $metrics['breakdown'] = $value;
+        }
+
+        $metrics['unavailable'] = array_values(array_unique($unavailable));
+        $metrics['errors'] = $errors;
+        $metrics['reasons'] = $reasons;
+        $metrics['source'] = $unavailable === [] ? 'api' : ($succeeded ? 'partial' : 'error');
+        $metrics['error'] = $errors === [] ? null : implode(' | ', array_slice(array_unique($errors), 0, 2));
+
+        return $metrics;
     }
 
     /**

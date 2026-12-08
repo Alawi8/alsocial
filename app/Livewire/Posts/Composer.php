@@ -49,7 +49,7 @@ class Composer extends Component
         $this->platformOptions = array_merge([
             'pinterest' => ['board_id' => ''],
             'youtube' => ['title' => '', 'privacy' => 'public'],
-            'tiktok' => ['privacy' => 'PUBLIC_TO_EVERYONE', 'allow_comments' => true, 'allow_duet' => true, 'allow_stitch' => true],
+            'tiktok' => ['privacy' => (string) config('services.tiktok.privacy_level', 'PUBLIC_TO_EVERYONE'), 'allow_comments' => true, 'allow_duet' => true, 'allow_stitch' => true],
         ], $this->platformOptions);
 
         if ($post !== null && $post->exists) {

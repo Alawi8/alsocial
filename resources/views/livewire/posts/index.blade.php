@@ -5,6 +5,7 @@
             <p class="mt-1 text-sm text-slate-500">{{ __('posts.index.subtitle') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            @if (\App\Models\Setting::bool('features.import', true))
             <button
                 type="button"
                 wire:click="import"
@@ -15,6 +16,7 @@
                 <span wire:loading.remove wire:target="import">{{ __('posts.index.import_previous') }}</span>
                 <span wire:loading wire:target="import">{{ __('common.loading') }}</span>
             </button>
+            @endif
 
             <a href="{{ route('composer') }}" class="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
@@ -64,6 +66,7 @@
             </a>
         </div>
     @else
+        @if (\App\Models\Setting::bool('features.bulk_delete', true))
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
             <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
                 <input type="checkbox" wire:model.live="selectAll" class="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500">
@@ -85,6 +88,7 @@
                 </button>
             </div>
         </div>
+        @endif
 
         <div class="space-y-3">
             @foreach ($posts as $post)

@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Publishing\ProviderManager;
 use App\Services\Publishing\PublishingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -270,5 +271,64 @@ class ProviderHttpTest extends TestCase
         $this->assertFalse($result['ok']);
         $this->assertSame(403, $result['http']);
         $this->assertNull($target->fresh()->meta['deleted_remotely_at'] ?? null);
+    }
+
+    public function test_linkedin_company_metrics_use_share_statistics(): void
+    {
+        Http::fake([
+            'api.linkedin.com/rest/organizationalEntityShareStatistics*' => Http::response([
+                'elements' => [[
+                    'totalShareStatistics' => [
+                        'impressionCount' => 1200,
+                        'uniqueImpressionsCount' => 900,
+                        'clickCount' => 40,
+                        'likeCount' => 55,
+                        'commentCount' => 7,
+                        'shareCount' => 3,
+                        'engagement' => 0.08,
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'linkedin_company',
+            'provider_account_id' => '123456',
+            'name' => 'Company',
+            'account_type' => 'organization',
+            'status' => 'connected',
+        ]);
+
+        $account->token()->create([
+            'access_token' => 'token',
+            'token_type' => 'Bearer',
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Analytics',
+            'status' => 'published',
+            'timezone' => 'UTC',
+        ]);
+
+        $target = $post->targets()->create([
+            'social_account_id' => $account->id,
+            'status' => 'published',
+            'external_post_id' => 'urn:li:share:9',
+        ]);
+
+        $metrics = app(ProviderManager::class)->forAccount($account)->fetchMetrics($target);
+
+        $this->assertSame('api', $metrics['source']);
+        $this->assertSame(1200, $metrics['impressions']);
+        $this->assertSame(900, $metrics['reach']);
+        $this->assertSame(55, $metrics['reactions']);
+        $this->assertSame(7, $metrics['comments']);
+        $this->assertSame(3, $metrics['shares']);
+        $this->assertSame(40, $metrics['clicks']);
     }
 }

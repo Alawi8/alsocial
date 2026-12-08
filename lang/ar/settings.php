@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'title' => 'الإعدادات',
+    'subtitle' => 'تحكم في ميزات المنصة وكيفية عرض الأخطاء.',
+    'developers_link' => 'قسم المطورين',
+    'section_features' => 'الميزات',
+    'section_features_hint' => 'فعّل أو أوقف أقسام المنصة.',
+    'section_errors' => 'الأخطاء والتشخيص',
+    'section_errors_hint' => 'تحكم في عرض الأخطاء وسجلها.',
+    'setting' => 'الإعداد',
+    'status' => 'الحالة',
+    'action' => 'التحكم',
+    'enabled' => 'مفعّل',
+    'disabled' => 'معطّل',
+    'saved' => 'تم حفظ الإعداد.',
+    'features' => [
+        'analytics' => 'التحليلات',
+        'scheduling' => 'الجدولة',
+        'import' => 'استيراد المنشورات السابقة',
+        'bulk_delete' => 'الحذف الجماعي',
+    ],
+    'errors_settings' => [
+        'show_errors' => 'عرض الأخطاء داخل الصفحات',
+        'show_error_logs' => 'عرض سجل الأخطاء',
+        'show_api_raw' => 'عرض رسائل API الخام',
+    ],
+    'error_log' => 'سجل الأخطاء',
+    'error_log_hint' => 'آخر الأخطاء المسجلة تلقائيًا.',
+    'refresh' => 'تحديث',
+    'clear' => 'مسح',
+    'clear_confirm' => 'مسح كل السجلات؟',
+    'no_errors' => 'لا توجد أخطاء مسجلة.',
+    'error_message' => 'الرسالة',
+    'error_url' => 'الطلب',
+    'error_time' => 'الوقت',
+    'errors_cleared' => 'تم مسح سجل الأخطاء.',
+];

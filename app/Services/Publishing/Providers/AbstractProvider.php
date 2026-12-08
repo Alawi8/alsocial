@@ -93,6 +93,13 @@ abstract class AbstractProvider implements PublishingProvider
             'reactions' => 0,
             'comments' => 0,
             'shares' => 0,
+            'clicks' => 0,
+            'video_views' => 0,
+            'engagement' => 0,
+            'unavailable' => [],
+            'errors' => [],
+            'breakdown' => [],
+            'url' => null,
             'source' => 'unavailable',
             'error' => null,
         ];
@@ -113,6 +120,26 @@ abstract class AbstractProvider implements PublishingProvider
             return (string) $body['message'];
         }
 
-        return __('posts.errors.api_error', ['status' => $status ?? '—']);
+        return __('posts.errors.api_error', ['status' => $status ?? '-']);
+    }
+
+    /**
+     * Map a platform error message to a short, translatable reason code.
+     */
+    protected function classifyError(?string $message): string
+    {
+        $message = (string) $message;
+
+        return match (true) {
+            $message === '' => 'unknown',
+            str_contains($message, 'pages_read_user_content') => 'missing_content_permission',
+            str_contains($message, 'pages_read_engagement') => 'missing_engagement_permission',
+            str_contains($message, 'valid insights metric') => 'deprecated_metric',
+            str_contains($message, 'partnerApiSocialActions') => 'linkedin_partner_required',
+            str_contains($message, 'Invalid OAuth access token') => 'token_invalid',
+            str_contains($message, 'does not exist') => 'post_not_found',
+            str_contains($message, 'Unsupported get request') => 'post_not_found',
+            default => 'unknown',
+        };
     }
 }

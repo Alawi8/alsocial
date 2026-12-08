@@ -9,7 +9,9 @@ use App\Livewire\Auth\Register;
 use App\Livewire\Calendar\Index as CalendarIndex;
 use App\Livewire\Dashboard;
 use App\Livewire\Posts\Composer;
+use App\Livewire\Developers\Index as DevelopersIndex;
 use App\Livewire\Posts\Index as PostsIndex;
+use App\Livewire\Settings\Index as SettingsIndex;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +40,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/calendar', CalendarIndex::class)->name('calendar.index');
     Route::get('/posts', PostsIndex::class)->name('posts.index');
     Route::get('/analytics', AnalyticsIndex::class)->name('analytics.index');
+    Route::get('/settings', SettingsIndex::class)->name('settings.index');
+    Route::get('/developers', DevelopersIndex::class)->name('developers.index');
 
     Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('social.redirect');
     Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');

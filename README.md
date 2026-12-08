@@ -368,6 +368,24 @@ Requirements:
 4. Video only (no images/text), one video per post; uploading uses TikTok's chunked upload (5–64 MB chunks).
 5. The Content Posting API has **no delete endpoint**, so "delete from platforms" reports a clear message for TikTok targets.
 
+
+### Analytics scopes per platform
+
+`/analytics` shows seven metrics (impressions, reach, reactions, comments, shares, clicks, video views). Metrics a platform refuses are shown as "unavailable" with the API reason instead of a misleading zero.
+
+| Platform | Scopes to enable | Notes |
+|---|---|---|
+| Facebook Page | `pages_read_engagement`, `read_insights`, `pages_read_user_content` | `pages_read_engagement` for reactions/comments/shares counts, `read_insights` for post insights. Meta deprecated `post_impressions` / `post_impressions_unique` for many apps, so impressions and reach may stay unavailable. |
+| LinkedIn (company) | `r_organization_social` (+ `w_organization_social` to publish) | Uses `organizationalEntityShareStatistics` filtered by share URN. |
+| LinkedIn (personal) | `r_member_social` | Member post analytics are partner-gated; without it only likes/comments from `socialActions` may be readable. |
+| Instagram | `instagram_business_manage_insights` | Per-media insights (likes, comments, shares, saved). |
+| Threads | `threads_manage_insights` | Views, likes, replies, reposts. |
+| Pinterest | `pins:read` | Pin analytics are limited to impressions, saves and click-throughs. |
+| YouTube | `youtube.readonly` | Add the YouTube Analytics API for watch time and retention. |
+| TikTok | — | The Content Posting API exposes no post analytics. |
+
+Reconnect the account after adding a scope, then press "تحديث المقاييس" on the analytics page.
+
 ### LinkedIn video
 
 LinkedIn video publishing follows the documented flow: `POST /rest/videos?action=initializeUpload` → chunk `PUT` uploads → `POST /rest/videos?action=finalizeUpload` → poll `GET /rest/videos/{urn}` until `AVAILABLE` → `POST /rest/posts` with `content.media.id`. It requires `w_member_social` and works for both personal profiles and (approved) company pages.
