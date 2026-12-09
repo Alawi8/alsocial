@@ -6,6 +6,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Settings\Index as SettingsPage;
 use App\Models\Post;
 use App\Models\PostAnalytics;
+use App\Models\PostAnalyticsSnapshot;
 use App\Models\Setting;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -183,5 +184,65 @@ class PagesSmokeTest extends TestCase
         $this->assertFalse(Setting::bool('features.analytics', true));
 
         $this->actingAs($user)->get('/analytics')->assertNotFound();
+    }
+
+    public function test_analytics_renders_advanced_sections_with_snapshot_data(): void
+    {
+        $user = User::factory()->create();
+
+        $account = SocialAccount::create([
+            'user_id' => $user->id,
+            'provider' => 'facebook',
+            'provider_account_id' => 'page-1',
+            'name' => 'Page',
+            'account_type' => 'page',
+            'status' => 'connected',
+        ]);
+
+        $post = Post::create([
+            'user_id' => $user->id,
+            'caption' => 'Advanced analytics',
+            'status' => 'published',
+            'timezone' => 'UTC',
+        ]);
+
+        $target = $post->targets()->create([
+            'social_account_id' => $account->id,
+            'status' => 'published',
+            'external_post_id' => 'page-1_1',
+        ]);
+
+        PostAnalytics::create([
+            'post_target_id' => $target->id,
+            'impressions' => 1000,
+            'reach' => 800,
+            'reactions' => 40,
+            'comments' => 5,
+            'shares' => 3,
+            'clicks' => 12,
+            'source' => 'api',
+            'fetched_at' => now(),
+            'meta' => ['video_views' => 0],
+        ]);
+
+        PostAnalyticsSnapshot::create([
+            'post_target_id' => $target->id,
+            'captured_on' => now()->toDateString(),
+            'impressions' => 1000,
+            'reach' => 800,
+            'reactions' => 40,
+            'comments' => 5,
+            'shares' => 3,
+            'clicks' => 12,
+            'video_views' => 0,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/analytics')
+            ->assertOk()
+            ->assertSee(__('analytics.advanced'))
+            ->assertSee(__('analytics.top_posts'))
+            ->assertSee(__('analytics.platform_breakdown'))
+            ->assertSee('Advanced analytics');
     }
 }

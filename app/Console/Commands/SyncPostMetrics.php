@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\PublishStatus;
 use App\Models\PostAnalytics;
+use App\Models\PostAnalyticsSnapshot;
 use App\Models\PostTarget;
 use App\Services\Publishing\ProviderManager;
 use Illuminate\Console\Command;
@@ -40,6 +41,19 @@ class SyncPostMetrics extends Command
         foreach ($targets as $target) {
             $provider = $providers->forAccount($target->socialAccount);
             $metrics = $provider->fetchMetrics($target);
+
+            PostAnalyticsSnapshot::updateOrCreate(
+                ['post_target_id' => $target->id, 'captured_on' => now()->toDateString()],
+                [
+                    'impressions' => (int) ($metrics['impressions'] ?? 0),
+                    'reach' => (int) ($metrics['reach'] ?? 0),
+                    'reactions' => (int) ($metrics['reactions'] ?? 0),
+                    'comments' => (int) ($metrics['comments'] ?? 0),
+                    'shares' => (int) ($metrics['shares'] ?? 0),
+                    'clicks' => (int) ($metrics['clicks'] ?? 0),
+                    'video_views' => (int) ($metrics['video_views'] ?? 0),
+                ],
+            );
 
             $error = $metrics['error'] ?? null;
 
