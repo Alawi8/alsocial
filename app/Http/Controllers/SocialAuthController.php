@@ -100,7 +100,7 @@ class SocialAuthController extends Controller
             $state = Str::random(40);
             $redirectUri = $this->youtubeRedirectUri();
 
-            Log::info('youtube oauth redirect', ['redirect_uri' => $redirectUri]);
+            Log::info('youtube oauth redirect', ['redirect_uri' => $redirectUri, 'scopes' => $this->scopes($enum)]);
 
             session([
                 'youtube_oauth_state' => $state,
